@@ -422,7 +422,9 @@ Page {
                                                           common, { basis: "P" }))
                           : ({})
                 second = chCompare.checked && chAthlete2.currentIndex >= 0
-                         ? Analysis.series(Object.assign({ athleteId: chAthlete2.currentValue, mazId: chMaz2.currentValue || "" }, common))
+                         // "gleiche Wochen" are those of the first one's MAZ
+                         ? Analysis.series(Object.assign({ athleteId: chAthlete2.currentValue,
+                                                           mazId: chMaz2.currentValue || chMaz.currentValue || "" }, common))
                          : ({})
             }
             RowLayout {
@@ -436,6 +438,9 @@ Page {
                 }
                 ComboBox {
                     id: chMaz
+                    objectName: "chartMaz"
+                    // Percent need a MAZ
+                    onCurrentIndexChanged: if (currentIndex <= 0) chKg.checked = true
                     implicitWidth: 200
                     model: [{ id: "", displayName: "Wochen" }].concat(page.athleteMaz)
                     textRole: "displayName"
@@ -493,9 +498,10 @@ Page {
             }
             RowLayout {
                 spacing: 8
-                CheckBox { id: chCompare; text: "Vergleich mit"; onToggled: chartTab.reload() }
+                CheckBox { id: chCompare; objectName: "chartCompare"; text: "Vergleich mit"; onToggled: chartTab.reload() }
                 ComboBox {
                     id: chAthlete2
+                    objectName: "chartAthlete2"
                     enabled: chCompare.checked
                     implicitWidth: 180
                     model: Store.selectableAthletes

@@ -96,6 +96,37 @@ Item {
             findChild(tab, "chartKg").checked = true
         }
 
+        // Two athletes in percent of the same MAZ: who has no target gets
+        // no line, and "gleiche Wochen" are the MAZ's
+        function test_1_comparedInPercent() {
+            const m = Plan.saveMaz({ name: "Vergleich", from: "1/2033", to: "3/2033" }).id
+            Plan.saveMazAthlete({ mazId: m, athleteId: ids[0], targetSnatch: 120, targetCleanJerk: 120 })
+            page.athleteId = ids[0]
+            page.show("chart")
+            const tab = findChild(page, "chartTab")
+            const choose = (name, id) => {
+                const box = findChild(tab, name)
+                box.currentIndex = box.indexOfValue(id)
+            }
+            choose("chartMaz", m)
+            choose("chartAthlete2", ids[1])
+            findChild(tab, "chartCompare").checked = true
+            findChild(tab, "chartZiel").checked = true
+            tab.reload()
+            compare(tab.first.bw, [50, undefined, undefined])
+            compare(tab.second.labels, ["1/2033", "2/2033", "3/2033"])
+            compare(tab.second.bw, [undefined, undefined, undefined])
+            compare(tab.second.wh, [4, 2, undefined])
+            Plan.saveMazAthlete({ mazId: m, athleteId: ids[1], targetSnatch: 140, targetCleanJerk: 120 })
+            tab.reload()
+            compare(tab.second.bw, [50, 64.3, undefined])
+            // Without the MAZ it is kg again
+            findChild(tab, "chartMaz").currentIndex = 0
+            verify(!findChild(tab, "chartZiel").checked)
+            findChild(tab, "chartCompare").checked = false
+            Plan.removeMaz(m)
+        }
+
         function test_2_inTheChart() {
             page.athleteId = ids[0]
             page.show("chart")

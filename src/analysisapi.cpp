@@ -1173,8 +1173,13 @@ QVariantMap AnalysisApi::series(const QVariantMap &p) const
     QVariantList labels;
     for (int i = 0; i < weeks; ++i)
         labels.append(Weeks::label(from.addDays(7 * i)));
-    const Weekly w = weeklyOf(seriesParams(p, athleteId, from, weeks), p.value(QStringLiteral("exercise")).toInt(),
-                              p.value(QStringLiteral("volume")).toInt());
+    const Params params = seriesParams(p, athleteId, from, weeks);
+    Weekly w = weeklyOf(params, p.value(QStringLiteral("exercise")).toInt(), p.value(QStringLiteral("volume")).toInt());
+    // No target: no line, not kg on an axis of percent
+    if (params.reference != Reference::Absolute && !w.percent) {
+        w.mhg.fill(none);
+        w.bw.fill(none);
+    }
     return {{QStringLiteral("labels"), labels}, {QStringLiteral("mhg"), toList(w.mhg)},
             {QStringLiteral("bw"), toList(w.bw)}, {QStringLiteral("wh"), toList(w.wh)}};
 }
