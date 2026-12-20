@@ -1100,6 +1100,21 @@ Weekly weeklyOf(const Params &params, int exercise, int volume)
     return w;
 }
 
+// The athlete has what the percent refer to, lifted or not
+bool hasReference(const Params &p, int exercise)
+{
+    for (MazAthlete a : Planning::mazAthletes(p.mazId)) {
+        if (a.athleteId != p.athleteId)
+            continue;
+        if (p.reference == Reference::MazCompetition) {
+            a.targetSnatch = a.compSnatch;
+            a.targetCleanJerk = a.compCleanJerk;
+        }
+        return Planning::targetFor(a, exercise) > 0;
+    }
+    return false;
+}
+
 QVariantList toList(const QList<double> &v)
 {
     QVariantList l;
@@ -1159,10 +1174,12 @@ QVariantMap AnalysisApi::groupSeries(const QVariantMap &p) const
         if (id.isEmpty() || id == exclude || seen.contains(id))
             continue;
         seen.append(id);
-        const Weekly w = weeklyOf(seriesParams(p, id, from, weeks), exercise, volume);
-        // In percent only who has a target in the MAZ: kg would mix in
-        if (percent && !w.percent)
+        const Params params = seriesParams(p, id, from, weeks);
+        // In percent only who has a target in the MAZ: kg would mix in.
+        // Who has one but did not do the exercise still counts with the WH
+        if (percent && !hasReference(params, exercise))
             continue;
+        const Weekly w = weeklyOf(params, exercise, volume);
         bool any = false;
         auto add = [&](const QList<double> &values, QList<double> &sum, QList<int> &n, bool positive) {
             for (int i = 0; i < weeks && i < values.size(); ++i) {

@@ -66,6 +66,21 @@ Item {
             compare(Analysis.groupSeries(p).members, 0)
         }
 
+        // In percent the WH are still those of everybody with a target, also
+        // of who did not do the exercise
+        function test_1_percentKeepsTheWh() {
+            const m = Plan.saveMaz({ name: "Schnitt", from: "1/2033", to: "3/2033" }).id
+            for (const id of ids.slice(0, 2))
+                Plan.saveMazAthlete({ mazId: m, athleteId: id, targetSnatch: 100, targetCleanJerk: 120 })
+            const p = { athleteIds: ids.slice(0, 3), exclude: "", exercise: 3, volume: 10, basis: "I",
+                        reference: "ziel", mazId: m }
+            const g = Analysis.groupSeries(p)
+            compare(g.wh, [3, 2, undefined]) // Alpha 2, Beta 4; Gamma has no target
+            compare(g.members, 2)
+            compare(g.bw, [undefined, undefined, undefined])
+            Plan.removeMaz(m)
+        }
+
         function test_2_inTheChart() {
             page.athleteId = ids[0]
             page.show("chart")
