@@ -69,7 +69,9 @@ TestCase {
     function test_100andGroups() {
         compare(line(rows(100), "1 Reißen WKÜ", "Wh")[0], "3")
         // K1 measures each exercise against its own best: the 70s only
-        compare(line(rows(100, true), "K1", "Wh")[0], "3")
-        compare(line(rows(100, true), "K5", "Wh")[0], "6")
+        const t = rows(100, true).blocks.find(b => b.kind === "table").rows.map(r => r.map(c => c.t))
+        const wh = t[0].indexOf("Wh")
+        compare(t.find(r => r[0] === "K1")[wh], "3")
+        compare(t.find(r => r[0] === "K5")[wh], "6")
     }
 }

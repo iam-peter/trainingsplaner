@@ -672,9 +672,9 @@ QVariantMap Plan::planReport(const QVariantMap &p) const
             row.append(number(t.wh));
             if (e < 0)
                 continue;
-            row.append(Steps::kgText(t.mhg));
+            row.append(t.mhg > 0 ? Steps::kgText(t.mhg) : QString());
             // With its reps and sets where the plan has them: 100/2/3
-            QString bw = Steps::kgText(t.bw);
+            QString bw = t.bw > 0 ? Steps::kgText(t.bw) : QString();
             if (t.bw > 0 && t.bwReps > 0)
                 bw += QStringLiteral("/%1").arg(t.bwReps) + (t.bwSets > 1 ? QStringLiteral("/%1").arg(t.bwSets) : QString());
             row.append(bw);

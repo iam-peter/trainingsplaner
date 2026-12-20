@@ -53,7 +53,11 @@ TestCase {
         const tables = report.blocks.filter(b => b.kind === "table").map(b => b.rows.map(r => r.map(c => c.t)))
         compare(tables[0].slice(1, 4).map(r => r[2]), ["10", "62", "67,5"])
         // The reps per weight add up to the same WH
-        compare(tables[1].slice(1), [["67,5", "1", "1"], ["62,5", "5", "5"], ["60", "4", "4"]])
+        const load = tables[1]
+        compare(load.slice(1, 4).map(r => [r[0], r[2], r[3]]),
+                [["67,5", "1/1/-1", "1"], ["62,5", "5/3/-1", "5"], ["60", "4/2", "4"]])
+        // The week's figures under them
+        compare(["Wh", "Mhg", "BW"].map(n => load.find(r => r[0] === n)[2]), ["10", "62", "67,5"])
     }
 
     function test_historyNamesFailedReps() {

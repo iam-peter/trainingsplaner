@@ -54,6 +54,8 @@ Item {
             compare(weeks[0], ["Tr.-Wo.", "Datum", "KW", "Bel.", "LG/WK", "1 WH", "1 MHG", "1 BW", "K1 WH", "K6 WH", "K1-7", "K1-5"])
             compare(weeks.length, 7)
             compare(weeks[1], ["6", Store.weekLabel(w1) && "01.03.2032", "10", "h", "", "20", "62,5", "70", "100", "20", "120", "100"])
+            // A week without a target is empty, not 0
+            compare(weeks[2].slice(5), ["", "", "", "200", "", "200", "200"])
             compare(weeks[6][0], "1")
             compare(weeks[6][4], "HWK")
             // Of the weeks with a value: (120 + 200) / 2, one week, one week

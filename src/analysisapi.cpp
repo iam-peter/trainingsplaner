@@ -36,10 +36,20 @@ QString fmt(double v, int decimals = 0, bool sign = false)
 {
     if (!has(v))
         return QString();
+    // What rounds to nothing has no sign: 0,0 rather than +0,0 or -0,0
+    const double unit = std::pow(10.0, -decimals);
+    if (std::abs(v) < unit / 2)
+        v = 0;
     QString s = de.toString(v, 'f', decimals);
     if (sign && v > 0)
         s.prepend(QLatin1Char('+'));
     return s;
+}
+
+// A weight in kg, "" for none
+QString kgOrEmpty(double kg)
+{
+    return has(kg) && kg > 0 ? Steps::kgText(kg) : QString();
 }
 
 // A top weight in kg shows its half kilo, one in percent one decimal
@@ -126,8 +136,76 @@ QList<Cells> sectionTable(const Section &s, bool summary, bool itp)
         // In how many sessions it is: IDA's "Anw"
         if (!itp && !r.anw.isEmpty())
             line(QStringLiteral("Anw"), r.anw, 0, r.anwTotal, r.anwPerWeek, r.anwShare, 0, 1, 0, false, false);
+        // The complexes' tonnage and shares, as the old program's lines
+        if (r.key < 0) {
+            if (has(r.tTotal))
+                line(QStringLiteral("t"), r.t, 1, r.tTotal, r.tPerWeek, r.tTrend, 1, 1, 2, false);
+            if (r.key != K17 && r.key != K15 && has(r.share15Period))
+                line(QStringLiteral("% K1-5"), r.share15, 0, none, r.share15Period, r.share15Trend, 0, 0, 1, false);
+            if (r.key != K17 && has(r.share17Period))
+                line(QStringLiteral("% K1-7"), r.share17, 0, none, r.share17Period, r.share17Trend, 0, 0, 1, false);
+        }
     }
     return rows;
+}
+
+// The complexes summed up, a line each, as the old program's summary
+QList<Cells> complexTable(const Section &s)
+{
+    QList<Cells> rows{Report::cells({QStringLiteral("Komplex"), QStringLiteral("TÜ"), QStringLiteral("Anw"),
+                                     QStringLiteral("Anw/Wo"), QStringLiteral("Wh"), QStringLiteral("Wh/Wo"),
+                                     QStringLiteral("Reg"), QStringLiteral("% K1-5"), QStringLiteral("Reg"),
+                                     QStringLiteral("% K1-7"), QStringLiteral("Reg"), QStringLiteral("t"),
+                                     QStringLiteral("t/Wo"), QStringLiteral("Reg"), QStringLiteral("Mhg"),
+                                     QStringLiteral("Reg")})};
+    for (const Row &r : s.rows) {
+        Cells v = Report::cells({r.name, r.exercises > 0 ? QString::number(r.exercises) : QString(), fmt(r.anwTotal),
+                                 fmt(r.anwPerWeek, 1), fmt(r.whTotal), fmt(r.whPerWeek, 1), fmt(r.whTrend, 1, true),
+                                 fmt(r.share15Period), fmt(r.share15Trend, 1, true), fmt(r.share17Period),
+                                 fmt(r.share17Trend, 1, true), fmt(r.tTotal, 1), fmt(r.tPerWeek, 1),
+                                 fmt(r.tTrend, 2, true), fmt(r.mhgPeriod, r.percent ? 1 : 0),
+                                 fmt(r.mhgTrend, 1, true)});
+        v[0].bold = true;
+        rows.append(v);
+    }
+    return rows;
+}
+
+const QString complexLegend = QStringLiteral(
+    "t: 1) Tonnen zusammen; 2) pro Woche; 3) Zuwachs von Woche zu Woche\n"
+    "% K1-5, % K1-7: Anteil an den Wiederholungen von K1-5 und K1-7 (in K1-5 zählen nur dessen Übungen): "
+    "2) des Abschnitts; 3) Zuwachs von Woche zu Woche");
+
+// The best results of the competitions in each week, under the weeks of
+// the table: the old program's line "WK"
+void addCompetitionLines(QList<Cells> &rows, const QString &athleteId, const Section &s)
+{
+    if (s.weeks.isEmpty())
+        return;
+    QList<double> snatch(s.weeks.size(), 0), cleanJerk(s.weeks.size(), 0), total(s.weeks.size(), 0);
+    bool any = false;
+    for (const Competition &c : Competitions::between(athleteId, s.weeks.first(), s.weeks.last().addDays(6))) {
+        const int i = int(s.weeks.first().daysTo(c.date) / 7);
+        snatch[i] = qMax(snatch[i], c.bestSnatch());
+        cleanJerk[i] = qMax(cleanJerk[i], c.bestCleanJerk());
+        total[i] = qMax(total[i], c.total());
+        any = any || snatch[i] > 0 || cleanJerk[i] > 0;
+    }
+    if (!any)
+        return;
+    bool first = true;
+    for (const auto &[name, values] : {std::pair{QStringLiteral("R"), snatch}, std::pair{QStringLiteral("S"), cleanJerk},
+                                       std::pair{QStringLiteral("ZK"), total}}) {
+        Cells v{Cell{first ? QStringLiteral("WK") : QString(), true}, Cell{name}};
+        double best = 0;
+        for (double kg : values) {
+            v.append(Cell{kgOrEmpty(kg)});
+            best = qMax(best, kg);
+        }
+        v += Report::cells({kgOrEmpty(best), QString(), QString()});
+        rows.append(v);
+        first = false;
+    }
 }
 
 QString legend(bool itp)
@@ -222,7 +300,7 @@ public:
         if (m_column >= m_decimals.size())
             m_decimals.append(decimals);
         m_decimals[m_column] = qMax(m_decimals[m_column], decimals);
-        m_rows.last().append(Cell{weight ? Steps::kgText(has(v) ? v : 0) : fmt(v, decimals)});
+        m_rows.last().append(Cell{weight ? kgOrEmpty(v) : fmt(v, decimals)});
         ++m_column;
     }
     void text(const QString &t)
@@ -251,29 +329,73 @@ private:
     int m_column = 0;
 };
 
-void addLoadTable(Report::Document &doc, const LoadTable &t, int exercise)
+// The weights of one exercise week by week, and under them the week's
+// figures. base: the kg that are 100 %, 0 none.
+void addLoadTable(Report::Document &doc, const LoadTable &t, int exercise, const Section &s, const QMap<QDate, WeekMeta> &meta,
+                  double base, const QString &baseName)
 {
-    doc.heading(QStringLiteral("Laststufenanalyse TÜ %1 %2 (Wiederholungen je Gewicht)")
+    doc.heading(QStringLiteral("Laststufenanalyse TÜ %1 %2 (%3 Wochen%4)")
                     .arg(exercise)
-                    .arg(Catalog::name(exercise)));
-    if (t.kg.isEmpty()) {
+                    .arg(Catalog::name(exercise))
+                    .arg(s.countedWeeks)
+                    .arg(base > 0 ? QStringLiteral(", %1 kg = 100 %").arg(Steps::kgText(base)) : QString()));
+    const Row *r = rowOf(s, exercise);
+    if (t.kg.isEmpty() || !r) {
         doc.note(QStringLiteral("Keine Daten."));
         return;
     }
     QList<Cells> rows;
-    Cells head = Report::cells({QStringLiteral("kg")});
-    for (const QDate &w : t.weeks)
-        head.append(Cell{QStringLiteral("%1.").arg(w.weekNumber())});
-    head.append(Cell{QStringLiteral("ges.")});
+    Cells head = Report::cells({QStringLiteral("kg"), QStringLiteral("%")});
+    for (int i = 0; i < t.weeks.size(); ++i)
+        head.append(Cell{QStringLiteral("%1.").arg(t.weeks[i].weekNumber()), false, bool(s.excluded.value(i))});
+    head += Report::cells({QStringLiteral("1)"), QStringLiteral("2)"), QStringLiteral("3)")});
     rows.append(head);
+    Cells position = Report::cells({QStringLiteral("LG/WK"), QString()});
+    bool anyPosition = false;
+    for (const QDate &w : t.weeks) {
+        position.append(Cell{meta.value(w).position});
+        anyPosition = anyPosition || !meta.value(w).position.isEmpty();
+    }
+    position += Report::cells({QString(), QString(), QString()});
+    if (anyPosition)
+        rows.append(position);
     for (int i = 0; i < t.kg.size(); ++i) {
-        Cells v{Cell{Steps::kgText(t.kg[i])}};
-        for (int r : t.reps[i])
-            v.append(Cell{r > 0 ? QString::number(r) : QString()});
-        v.append(Cell{QString::number(t.totals[i]), true});
+        Cells v{Cell{Steps::kgText(t.kg[i]), true}, Cell{base > 0 ? fmt(t.kg[i] * 100 / base) : QString()}};
+        for (int w = 0; w < t.weeks.size(); ++w) {
+            if (t.reps[i][w] == 0) {
+                v.append(Cell{});
+                continue;
+            }
+            QString text = QStringLiteral("%1/%2").arg(t.reps[i][w]).arg(t.setSize[i][w]);
+            if (t.failed[i][w] > 0)
+                text += QStringLiteral("/-%1").arg(t.failed[i][w]);
+            v.append(Cell{text});
+        }
+        v += Cells{Cell{QString::number(t.totals[i]), true}, Cell{}, Cell{}};
         rows.append(v);
     }
+    auto line = [&](const QString &name, const QList<double> &weekly, int decimals, const QStringList &summary,
+                    bool weight = false) {
+        Cells v{Cell{name, true}, Cell{}};
+        for (double x : weekly)
+            v.append(Cell{weight ? kgOrEmpty(x) : fmt(x, decimals)});
+        rows.append(v + Report::cells(summary));
+    };
+    auto percent = [base](double kg) { return has(kg) && base > 0 ? kg * 100 / base : none; };
+    line(QStringLiteral("Wh"), r->wh, 0, {fmt(r->whTotal), fmt(r->whPerWeek, 1), fmt(r->whTrend, 1, true)});
+    line(QStringLiteral("SG"), r->sg, 1, {QString(), fmt(r->sgMean, 1), fmt(slope(r->sg), 1, true)});
+    line(QStringLiteral("Mhg"), r->mhg, 0, {fmt(r->mhgMax), fmt(r->mhgPeriod), fmt(r->mhgTrend, 1, true)});
+    if (base > 0) {
+        QList<double> share;
+        for (double kg : r->mhg)
+            share.append(percent(kg));
+        line(QStringLiteral("Mhg %"), share, 0, {fmt(percent(r->mhgMax)), fmt(percent(r->mhgPeriod)), fmt(slope(share), 1, true)});
+    }
+    line(QStringLiteral("BW"), r->bw, 0, {fmtBw(r->bwMax, false), fmt(r->mhgTop30), fmt(r->bwTrend, 1, true)}, true);
     doc.table(rows);
+    doc.note(QStringLiteral("Je Gewicht und Woche: Wh/größter Satz, mit Fehlversuchen Wh/Satz/-Fehlversuche; 1) alle Wh\n"
+                            "SG: 2) mittlere Satzgröße; 3) Zuwachs von Woche zu Woche")
+             + (base > 0 ? QStringLiteral("\n100 % = ") + baseName : QString()));
 }
 
 } // namespace
@@ -310,6 +432,7 @@ QVariantMap AnalysisApi::individual(const QVariantMap &p) const
 
     const QString what = maz.id.isEmpty() ? QStringLiteral("Woche %1 bis %2").arg(Weeks::label(from), Weeks::label(from.addDays(7 * (weeks - 1))))
                                           : maz.name;
+    params.sums = params.groups;
     const Section s = section(params);
     doc.heading(sectionTitle(a.fullName(), what, weeks, s, basisName(basis)));
     if (params.minWeekBest > 0 && !itp)
@@ -321,8 +444,14 @@ QVariantMap AnalysisApi::individual(const QVariantMap &p) const
                                                                    : QStringLiteral("Wettkampfleistung")));
     if (s.rows.isEmpty())
         doc.note(QStringLiteral("Keine Daten im Zeitraum."));
-    else
-        doc.table(sectionTable(s, summary, itp));
+    else if (summary && params.groups)
+        doc.table(complexTable(s));
+    else {
+        QList<Cells> rows = sectionTable(s, summary, itp);
+        if (!summary)
+            addCompetitionLines(rows, athleteId, s);
+        doc.table(rows);
+    }
 
     // Comparison with another MAZ
     const QString compareMaz = p.value(QStringLiteral("compareMazId")).toString();
@@ -331,7 +460,7 @@ QVariantMap AnalysisApi::individual(const QVariantMap &p) const
         const QString cb = p.value(QStringLiteral("compareBasis")).toString();
         Section cs;
         if (cb == QLatin1String("R")) {
-            cs = roSection(compareMaz, params.groups);
+            cs = roSection(compareMaz, params.groups, params.sums);
         } else {
             Params c = params;
             c.from = cm.from;
@@ -343,6 +472,8 @@ QVariantMap AnalysisApi::individual(const QVariantMap &p) const
         doc.heading(QStringLiteral("Vergleich: %1 (%2)").arg(cm.name, basisName(cb)));
         if (cs.rows.isEmpty())
             doc.note(QStringLiteral("Keine Daten."));
+        else if (summary && params.groups)
+            doc.table(complexTable(cs));
         else
             doc.table(sectionTable(cs, summary, cb == QLatin1String("T") || cb == QLatin1String("R")));
     }
@@ -350,37 +481,72 @@ QVariantMap AnalysisApi::individual(const QVariantMap &p) const
     // Overview of all MAZ of the athlete
     if (p.value(QStringLiteral("allMaz")).toBool()) {
         const QList<Maz> list = Planning::mazForAthlete(athleteId);
-        QList<Cells> rows;
-        Cells head = Report::cells({QStringLiteral("TÜ")});
-        for (const Maz &m : list)
-            head += Report::cells({QStringLiteral("%1 Wh").arg(m.shortName.isEmpty() ? m.name : m.shortName),
-                                   QStringLiteral("Mhg"), QStringLiteral("BW")});
-        rows.append(head);
-        QMap<int, QStringList> byKey;
+        // What was lifted in each, then each exercise or complex through
+        // the MAZ, one below the other
+        QList<Cells> results{Report::cells({QStringLiteral("MAZ"), QStringLiteral("Zeitraum"), QStringLiteral("Wochen"),
+                                            QStringLiteral("Reißen"), QStringLiteral("Stoßen"), QStringLiteral("Zweikampf")})};
+        QMap<int, QList<Cells>> byKey;
         QMap<int, QString> names;
-        for (int i = 0; i < list.size(); ++i) {
+        for (const Maz &m : list) {
+            const QString mazName = m.shortName.isEmpty() ? m.name : m.shortName;
+            double snatch = 0, cleanJerk = 0, total = 0;
+            for (const Competition &c : Competitions::between(athleteId, m.from, m.to.addDays(6))) {
+                snatch = qMax(snatch, c.bestSnatch());
+                cleanJerk = qMax(cleanJerk, c.bestCleanJerk());
+                total = qMax(total, c.total());
+            }
+            results.append(Report::cells({mazName, QStringLiteral("%1–%2").arg(Weeks::label(m.from), Weeks::label(m.to)),
+                                          QString::number(m.weeks()), kgOrEmpty(snatch), kgOrEmpty(cleanJerk),
+                                          kgOrEmpty(total)}));
             Params c = params;
-            c.from = list[i].from;
-            c.weeks = list[i].weeks();
-            c.mazId = list[i].id;
+            c.from = m.from;
+            c.weeks = m.weeks();
+            c.mazId = m.id;
             for (const Row &r : section(c).rows) {
-                QStringList &v = byKey[r.key];
-                while (v.size() < i * 3)
-                    v.append(QString());
-                v << fmt(r.whTotal) << fmt(r.mhgPeriod, r.percent ? 1 : 0) << fmtBw(r.bwMax, r.percent);
+                const int d = r.percent ? 1 : 0;
+                QStringList v{QString(), mazName, fmt(r.whTotal), fmt(r.whPerWeek, 1)};
+                if (params.groups)
+                    v << fmt(r.mhgPeriod, d) << fmt(r.tTotal, 1);
+                else
+                    v << fmt(r.mhgMax, d) << fmt(r.mhgPeriod, d) << fmtBw(r.bwMax, r.percent) << fmt(r.mhgTop30, d);
+                byKey[r.key].append(Report::cells(v));
                 names[r.key] = r.name;
             }
         }
-        for (auto it = byKey.begin(); it != byKey.end(); ++it) {
-            while (it->size() < list.size() * 3)
-                it->append(QString());
-            rows.append(Report::cells(QStringList{names.value(it.key())} + *it));
+        QStringList head{params.groups ? QStringLiteral("Komplex") : QStringLiteral("TÜ"), QStringLiteral("MAZ"),
+                         QStringLiteral("Wh"), QStringLiteral("Wh/Wo")};
+        if (params.groups)
+            head << QStringLiteral("Mhg") << QStringLiteral("t");
+        else
+            head << QStringLiteral("Mhg max") << QStringLiteral("Mhg") << QStringLiteral("BW") << QStringLiteral("BW 30");
+        QList<Cells> rows{Report::cells(head)};
+        auto append = [&](int key) {
+            QList<Cells> lines = byKey.value(key);
+            if (lines.isEmpty())
+                return;
+            lines[0][0] = Cell{names.value(key), true};
+            rows += lines;
+        };
+        // K1 to K7 and the sums run downwards: -1, -2 …
+        const QList<int> keys = byKey.keys();
+        for (auto it = keys.crbegin(); it != keys.crend(); ++it) {
+            if (*it < 0)
+                append(*it);
+        }
+        for (int key : keys) {
+            if (key > 0)
+                append(key);
         }
         doc.heading(QStringLiteral("Gesamtübersicht aller MAZ (%1)").arg(basisName(basis)));
-        if (list.isEmpty())
+        if (list.isEmpty()) {
             doc.note(QStringLiteral("Der Sportler ist in keinem MAZ."));
-        else
-            doc.table(rows);
+        } else {
+            doc.table(results);
+            if (rows.size() > 1)
+                doc.table(rows);
+            if (!params.groups)
+                doc.note(QStringLiteral("Mhg max: höchstes Wochen-Mhg; BW 30: Mhg der 30 schwersten Versuche"));
+        }
     }
 
     // The heaviest weight per set size, as IDA's BW/SG; the ITP has no sets
@@ -416,10 +582,49 @@ QVariantMap AnalysisApi::individual(const QVariantMap &p) const
 
     const int loadEx = p.value(QStringLiteral("loadExercise")).toInt();
     if (loadEx > 0 && !itp) {
-        addLoadTable(doc, loadTable(athleteId, params.basis == Basis::Plan ? Variant::Plan : Variant::Actual,
-                                    loadEx, from, weeks), loadEx);
+        Params c = params;
+        c.groups = c.sums = false;
+        c.reference = Reference::Absolute;
+        c.minWeekBest = 0;
+        const Section own = section(c);
+        QList<QDate> skip;
+        for (int i = 0; i < own.weeks.size(); ++i) {
+            if (own.excluded[i])
+                skip.append(own.weeks[i]);
+        }
+        // 100 %: the athlete's target or result in the MAZ, as chosen
+        // above; without one the heaviest weight of the weeks
+        double base = 0;
+        QString baseName;
+        for (const MazAthlete &ma : Planning::mazAthletes(params.mazId)) {
+            if (ma.athleteId != athleteId)
+                continue;
+            const Exercise *e = Catalog::find(loadEx);
+            const bool result = params.reference == Reference::MazCompetition;
+            base = !result ? Planning::targetFor(ma, loadEx)
+                   : e && e->lift == Exercise::Snatch ? ma.compSnatch : ma.compCleanJerk;
+            baseName = result ? QStringLiteral("die Wettkampfleistung im MAZ") : QStringLiteral("die Zielleistung im MAZ");
+        }
+        const Row *r = rowOf(own, loadEx);
+        if (base <= 0 && r && has(r->bwMax)) {
+            base = r->bwMax;
+            baseName = QStringLiteral("das höchste Gewicht im Zeitraum");
+        }
+        QMap<QDate, WeekMeta> meta;
+        for (const WeekMeta &m : Planning::meta(athleteId, from, from.addDays(7 * (weeks - 1))))
+            meta.insert(m.monday, m);
+        addLoadTable(doc, loadTable(athleteId, params.basis == Basis::Plan ? Variant::Plan : Variant::Actual, loadEx, from,
+                                    weeks, skip),
+                     loadEx, own, meta, base, baseName);
     }
-    doc.note(legend(itp));
+    if (params.groups && summary)
+        doc.note(QStringLiteral("TÜ: wie viele verschiedene Übungen; Anw: Einheiten mit dem Komplex; Reg: Zuwachs von Woche zu "
+                                "Woche (Regression)\n% K1-5, % K1-7: Anteil an den Wiederholungen von K1-5 und K1-7 "
+                                "(in K1-5 zählen nur dessen Übungen)"));
+    else if (params.groups)
+        doc.note(legend(itp) + QLatin1Char('\n') + complexLegend);
+    else
+        doc.note(legend(itp));
     return Report::toVariant(doc);
 }
 
@@ -517,11 +722,11 @@ void addGroupOverview(Report::Document &doc, const QList<Member> &members, const
 
     doc.heading(QStringLiteral("Umfangskennziffern in den Fähigkeitskomplexen (Wh/Wo)"));
     doc.note(QStringLiteral("Bewegungsfertigkeit K1, K2, K7; Schnellkraftfähigkeit K1, K2, K3, K7; "
-                            "Maximalkraftfähigkeit K4, K5, K6. ") + percentNote);
+                            "Maximalkraftfähigkeit K4, K5, K6\n") + percentNote);
     struct Ability { QString name; QList<int> keys; };
-    const QList<Ability> abilities{{QStringLiteral("Bewegungsfertigkeit"), {-1, -2, -7}},
-                                   {QStringLiteral("Schnellkraftfähigkeit"), {-1, -2, -3, -7}},
-                                   {QStringLiteral("Maximalkraftfähigkeit"), {-4, -5, -6}},
+    const QList<Ability> abilities{{QStringLiteral("Bewegung"), {-1, -2, -7}},
+                                   {QStringLiteral("Schnellkraft"), {-1, -2, -3, -7}},
+                                   {QStringLiteral("Maximalkraft"), {-4, -5, -6}},
                                    {QStringLiteral("Reißen"), {SnatchLift}},
                                    {QStringLiteral("Stoßen"), {CleanJerkLift}}};
     head = QStringList{QStringLiteral("Sportler")};
@@ -547,8 +752,8 @@ void addGroupOverview(Report::Document &doc, const QList<Member> &members, const
     doc.note((ref == Reference::Absolute    ? QStringLiteral("In kg")
               : ref == Reference::MazTarget ? QStringLiteral("In % der MAZ-Zielstellung")
                                             : QStringLiteral("In % der MAZ-Wettkampfleistung"))
-             + QStringLiteral(". Mhg: mittleres Gewicht, höchstes Wochen-Mhg und mittlere Satzgröße (SG); "
-                              "BW: höchstes Gewicht; 30: Mhg der 30 schwersten Versuche mit ihrer SG"));
+             + QStringLiteral("\nMhg: mittleres Gewicht, höchstes Wochen-Mhg (max) und mittlere Satzgröße (SG)\n"
+                              "BW: höchstes Gewicht; 30: Mhg der 30 schwersten Versuche mit ihrer Satzgröße (SG)"));
     for (const QList<int> &set : QList<QList<int>>{{1, 7, 13, 22}, {3, 5, 10, 14}, {19, 20, 25, 26}}) {
         head = QStringList{QStringLiteral("Sportler")};
         QStringList names;
