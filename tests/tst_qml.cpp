@@ -73,6 +73,16 @@ public slots:
         QVERIFY(q.exec(QStringLiteral("PRAGMA query_only = %1").arg(on ? 1 : 0)));
     }
 
+    // Sessions of one weekday cannot be stored (0: all can again)
+    void refuseDay(int day)
+    {
+        QSqlQuery q;
+        QVERIFY(q.exec(QStringLiteral("DROP TRIGGER IF EXISTS refuse_day")));
+        if (day > 0)
+            QVERIFY(q.exec(QStringLiteral("CREATE TRIGGER refuse_day BEFORE INSERT ON sessions WHEN NEW.day = %1"
+                                          " BEGIN SELECT RAISE(ABORT, 'refused'); END").arg(day)));
+    }
+
     // Opens the project as the program does at start (last as the settings
     // have it); the caller opens the tests' own again
     QVariantMap start(const QString &last, const QString &usual)

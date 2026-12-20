@@ -1065,33 +1065,41 @@ Week loadWeek(const QString &athleteId, const QDate &monday, Variant variant)
     return w;
 }
 
-bool saveSession(const QString &athleteId, const QDate &monday, Variant variant,
-                 const Session &session)
-{
-    QSqlDatabase d = db();
-    d.transaction();
-    if (!insertSession(athleteId, monday, variant, session, now())) {
-        d.rollback();
-        return false;
-    }
-    return commit();
-}
-
-bool removeSession(const QString &athleteId, const QDate &monday, Variant variant, int day,
-                   int number)
+bool changeSessions(const QString &athleteId, const QDate &monday, Variant variant,
+                    const QList<Session> &save, const QList<QPair<int, int>> &remove)
 {
     QSqlDatabase d = db();
     d.transaction();
     const QDateTime stamp = now();
-    for (const char *table : {"entry_notes", "session_entries", "sessions"}) {
-        if (!deleteRows(QLatin1String(table),
-                        QStringLiteral("athlete_id = ? AND monday = ? AND day = ? AND number = ? AND variant = ?"),
-                        {athleteId, dateString(monday), day, number, variantString(variant)}, stamp)) {
+    for (const auto &[day, number] : remove) {
+        for (const char *table : {"entry_notes", "session_entries", "sessions"}) {
+            if (!deleteRows(QLatin1String(table),
+                            QStringLiteral("athlete_id = ? AND monday = ? AND day = ? AND number = ? AND variant = ?"),
+                            {athleteId, dateString(monday), day, number, variantString(variant)}, stamp)) {
+                d.rollback();
+                return false;
+            }
+        }
+    }
+    for (const Session &s : save) {
+        if (!insertSession(athleteId, monday, variant, s, stamp)) {
             d.rollback();
             return false;
         }
     }
     return commit();
+}
+
+bool saveSession(const QString &athleteId, const QDate &monday, Variant variant,
+                 const Session &session)
+{
+    return changeSessions(athleteId, monday, variant, {session}, {});
+}
+
+bool removeSession(const QString &athleteId, const QDate &monday, Variant variant, int day,
+                   int number)
+{
+    return changeSessions(athleteId, monday, variant, {}, {{day, number}});
 }
 
 bool saveWeekNote(const QString &athleteId, const QDate &monday, Variant variant,

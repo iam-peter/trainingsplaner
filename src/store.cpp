@@ -1222,11 +1222,10 @@ bool Store::moveSession(const QString &athleteId, const QString &monday, const Q
                           + (copy ? QStringLiteral(" kopiert nach ") : QStringLiteral(" verschoben nach "))
                           + sessionTitle(toDay, toNumber);
     return changeWeek(label, athleteId, monday, variant, [&] {
-        const QDate m = toDate(monday);
-        const Variant v = toVariant(variant);
-        if (!Database::saveSession(athleteId, m, v, moved))
-            return false;
-        return copy || Database::removeSession(athleteId, m, v, fromDay, fromNumber);
+        QList<QPair<int, int>> gone;
+        if (!copy)
+            gone.append({fromDay, fromNumber});
+        return Database::changeSessions(athleteId, toDate(monday), toVariant(variant), {moved}, gone);
     });
 }
 
@@ -1542,18 +1541,21 @@ bool Store::saveExerciseWeek(const QString &athleteId, const QString &monday,
     const Variant v = toVariant(variant);
     return changeWeek(QStringLiteral("Übung %1 bearbeiten").arg(exercise), athleteId, monday, variant, [&] {
         Week w = Database::loadWeek(athleteId, date, v);
-        bool ok = true;
+        // Together: half of a move stored would lose a line, and the rows
+        // in the panel would no longer name the lines they came from
+        QList<Session> save;
+        QList<QPair<int, int>> gone;
         for (const auto &key : ExerciseWeek::apply(w, exercise, edited)) {
             const Session *s = w.session(key.first, key.second);
             if (!s)
                 continue;
             // A session that lost its last line and has no note is gone.
             if (s->entries.isEmpty() && s->note.trimmed().isEmpty())
-                ok = Database::removeSession(athleteId, date, v, s->day, s->number) && ok;
+                gone.append({s->day, s->number});
             else
-                ok = Database::saveSession(athleteId, date, v, *s) && ok;
+                save.append(*s);
         }
-        return ok;
+        return Database::changeSessions(athleteId, date, v, save, gone);
     });
 }
 

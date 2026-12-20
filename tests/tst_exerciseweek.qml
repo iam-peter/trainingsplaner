@@ -187,5 +187,31 @@ Item {
             for (const day of [1, 2, 3])
                 Store.removeSession(athlete, week, "P", day, 1)
         }
+
+        // Day 3 cannot be written: day 1 keeps its line too, and the next
+        // try moves the right one with its note
+        function test_halfStored() {
+            const week = "2031-06-09"
+            const steps = kg => [{ kg: kg, reps: 3, sets: 2 }]
+            Store.saveSession(athlete, week, "P", { day: 1, number: 1, note: "", entries: [
+                { kind: 0, exercise: 1, steps: steps(50), note: "erste" },
+                { kind: 0, exercise: 1, steps: steps(60), note: "zweite" } ] })
+            const lines = day => Store.session(athlete, week, "P", day, 1).entries
+                                      .map(e => e.exercise + ":" + e.steps[0].kg + ":" + e.note)
+            verify(dialog.edit(athlete, week, "P", 1))
+            waitForRendering(dialog)
+            row(0).day = 3
+            dialog.markChanged()
+            testDatabase.refuseDay(3)
+            verify(!dialog.save())
+            compare(lines(1), ["1:50:erste", "1:60:zweite"])
+            testDatabase.refuseDay(0)
+            verify(dialog.save())
+            compare(lines(1), ["1:60:zweite"])
+            compare(lines(3), ["1:50:erste"])
+            dialog.close()
+            for (const day of [1, 3])
+                Store.removeSession(athlete, week, "P", day, 1)
+        }
     }
 }

@@ -53,6 +53,10 @@ bool saveSession(const QString &athleteId, const QDate &monday, Variant variant,
                  const Session &session);
 bool removeSession(const QString &athleteId, const QDate &monday, Variant variant, int day,
                    int number);
+// Several sessions of a week at once, by day and number the ones to
+// remove: all of it is stored, or nothing
+bool changeSessions(const QString &athleteId, const QDate &monday, Variant variant,
+                    const QList<Session> &save, const QList<QPair<int, int>> &remove);
 bool saveWeekNote(const QString &athleteId, const QDate &monday, Variant variant,
                   const QString &note, bool injured);
 // Replaces all sessions of a week with the given ones.
