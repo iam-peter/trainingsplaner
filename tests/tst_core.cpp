@@ -1838,6 +1838,16 @@ void TestCore::importNothingOfDeleted()
     QCOMPARE(rows(QStringLiteral("weeks")), 0);
     QVERIFY2(r.notes.join(QLatin1Char(' ')).contains(QStringLiteral("4 Einträge")), qPrintable(r.summary()));
 
+    // A file of changes has the plan's row, but not the MAZ itself
+    QStringList changes;
+    for (const QString &line : newer.split(QStringLiteral("\r\n"))) {
+        if (!line.contains(QStringLiteral(" maz ")))
+            changes.append(line);
+    }
+    r = BakImport::importText(changes.join(QStringLiteral("\r\n")));
+    QVERIFY2(r.ok && r.errors.isEmpty(), qPrintable(r.summary()));
+    QCOMPARE(rows(QStringLiteral("weeks")), 0);
+
     r = BakImport::importText(newer, true);
     QVERIFY2(r.ok && r.errors.isEmpty(), qPrintable(r.summary()));
     QCOMPARE(rows(QStringLiteral("athletes")), 1);

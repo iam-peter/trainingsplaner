@@ -356,6 +356,10 @@ QList<Incoming> convert(const QList<Row> &rows, bool marked, const QHash<QString
 {
     QList<Incoming> list;
     QSet<QString> athletes = idsOf("athletes"), mazs = idsOf("macrocycles");
+    // One deleted here is still a MAZ: its rows are to be known as such,
+    // also in a file that does not have the MAZ itself
+    for (const Database::Deletion &d : Database::deletions(QStringLiteral("macrocycles")))
+        mazs.insert(d.key.value(0));
     for (const Row &row : rows) {
         const TableSpec *spec = Tables::findFile(row.table);
         if (!spec) {
