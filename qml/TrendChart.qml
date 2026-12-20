@@ -149,7 +149,7 @@ Item {
                 ctx.beginPath(); ctx.moveTo(left, y); ctx.lineTo(left + w, y); ctx.stroke()
                 ctx.globalAlpha = 1
                 ctx.textAlign = "right"
-                ctx.fillText(Math.round(v * 10) / 10, left - 6, y + 4)
+                ctx.fillText(chart.valueText(v), left - 6, y + 4)
             }
             if (L && B) {
                 ctx.textAlign = "left"

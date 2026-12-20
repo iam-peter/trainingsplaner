@@ -1494,7 +1494,8 @@ QString stepsText(const QList<Step> &steps)
 {
     QStringList parts;
     for (const Step &s : steps)
-        parts.append(QStringLiteral("%1/%2/%3").arg(Steps::kgText(s.kg)).arg(s.reps).arg(qMax(1, s.sets)));
+        parts.append(QStringLiteral("%1/%2/%3").arg(Steps::kgText(s.kg)).arg(s.reps).arg(qMax(1, s.sets))
+                     + (s.failed > 0 ? QStringLiteral("/%1").arg(s.failed) : QString()));
     return parts.join(QStringLiteral("  "));
 }
 
