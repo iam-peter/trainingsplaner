@@ -87,6 +87,24 @@ Reference referenceFrom(const QString &r)
     return Reference::Absolute;
 }
 
+// Without a target in the MAZ the weights stay kg: empty rather than kg
+// among percents. False when no row has percent.
+bool onlyPercent(Section &s, Reference reference)
+{
+    if (reference == Reference::Absolute)
+        return true;
+    bool any = false;
+    for (Row &r : s.rows) {
+        any |= r.percent;
+        if (r.percent)
+            continue;
+        r.mhg.fill(none);
+        r.bw.fill(none);
+        r.mhgMax = r.mhgPeriod = r.mhgTrend = r.bwMax = r.mhgTop30 = r.bwTrend = none;
+    }
+    return any;
+}
+
 // The period of a request: a MAZ, or a start week and number of weeks
 bool period(const QVariantMap &p, const QString &mazKey, QDate *from, int *weeks, Maz *maz = nullptr)
 {
@@ -426,6 +444,8 @@ QVariantMap AnalysisApi::individual(const QVariantMap &p) const
     params.includeCompetitionWeeks = p.value(QStringLiteral("competitionWeeks")).toBool();
     params.reference = referenceFrom(p.value(QStringLiteral("reference")).toString());
     params.mazId = p.value(QStringLiteral("mazId")).toString();
+    if (params.mazId.isEmpty())
+        params.reference = Reference::Absolute; // percent of what
     params.minWeekBest = qBound(0, p.value(QStringLiteral("minWeekBest")).toInt(), 100);
     const bool summary = p.value(QStringLiteral("summary")).toBool();
     const bool itp = params.basis == Basis::Itp;
@@ -433,7 +453,8 @@ QVariantMap AnalysisApi::individual(const QVariantMap &p) const
     const QString what = maz.id.isEmpty() ? QStringLiteral("Woche %1 bis %2").arg(Weeks::label(from), Weeks::label(from.addDays(7 * (weeks - 1))))
                                           : maz.name;
     params.sums = params.groups;
-    const Section s = section(params);
+    Section s = section(params);
+    const bool percents = onlyPercent(s, params.reference);
     doc.heading(sectionTitle(a.fullName(), what, weeks, s, basisName(basis)));
     if (params.minWeekBest > 0 && !itp)
         doc.note(QStringLiteral("Nur Laststufen ab %1 % des Wochenbestwerts (WoBW) der Übung (Min zum WoBW).")
@@ -441,7 +462,8 @@ QVariantMap AnalysisApi::individual(const QVariantMap &p) const
     if (params.reference != Reference::Absolute)
         doc.note(QStringLiteral("Mhg und BW in % der %1 im MAZ.")
                      .arg(params.reference == Reference::MazTarget ? QStringLiteral("Zielleistung")
-                                                                   : QStringLiteral("Wettkampfleistung")));
+                                                                   : QStringLiteral("Wettkampfleistung"))
+                 + (percents || s.rows.isEmpty() ? QString() : QStringLiteral(" Für den Sportler ist dort keine eingetragen.")));
     if (s.rows.isEmpty())
         doc.note(QStringLiteral("Keine Daten im Zeitraum."));
     else if (summary && params.groups)
@@ -468,6 +490,7 @@ QVariantMap AnalysisApi::individual(const QVariantMap &p) const
             c.basis = basisFrom(cb);
             c.mazId = compareMaz;
             cs = section(c);
+            onlyPercent(cs, c.reference);
         }
         doc.heading(QStringLiteral("Vergleich: %1 (%2)").arg(cm.name, basisName(cb)));
         if (cs.rows.isEmpty())
@@ -502,7 +525,9 @@ QVariantMap AnalysisApi::individual(const QVariantMap &p) const
             c.from = m.from;
             c.weeks = m.weeks();
             c.mazId = m.id;
-            for (const Row &r : section(c).rows) {
+            Section own = section(c);
+            onlyPercent(own, c.reference);
+            for (const Row &r : std::as_const(own.rows)) {
                 const int d = r.percent ? 1 : 0;
                 QStringList v{QString(), mazName, fmt(r.whTotal), fmt(r.whPerWeek, 1)};
                 if (params.groups)

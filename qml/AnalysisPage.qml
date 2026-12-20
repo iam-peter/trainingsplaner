@@ -145,6 +145,9 @@ Page {
                     Label { text: "Zeitraum"; font.bold: true }
                     ComboBox {
                         id: iMaz
+                        objectName: "individualMaz"
+                        // Percent need a MAZ
+                        onCurrentIndexChanged: if (currentIndex <= 0) iKg.checked = true
                         Layout.fillWidth: true
                         model: [{ id: "", displayName: "Wochen" }].concat(page.athleteMaz)
                         textRole: "displayName"
@@ -175,8 +178,8 @@ Page {
                     }
                     RowLayout {
                         spacing: 8
-                        RadioButton { id: iKg; text: "kg"; checked: true }
-                        RadioButton { id: iZiel; text: "% MAZ-Ziel"; enabled: iMaz.currentIndex > 0 }
+                        RadioButton { id: iKg; objectName: "individualKg"; text: "kg"; checked: true }
+                        RadioButton { id: iZiel; objectName: "individualZiel"; text: "% MAZ-Ziel"; enabled: iMaz.currentIndex > 0 }
                         RadioButton { id: iWk; text: "% MAZ-WK"; enabled: iMaz.currentIndex > 0 }
                     }
                     CheckBox { id: iGroups; text: "Komplexe K1–K7 statt Übungen" }

@@ -97,4 +97,27 @@ TestCase {
         verify(etappe("52/2029") !== etappe("1/2030"))
         Store.removeAthlete(id)
     }
+
+    // "% MAZ-Ziel" where no target is entered: no kg among percents
+    function test_percentWithoutTarget() {
+        const a = Plan.saveMaz({ name: "Mit Ziel", from: "1/2029", to: "1/2029" }).id
+        const b = Plan.saveMaz({ name: "Ohne Ziel", from: "2/2029", to: "2/2029" }).id
+        Plan.saveMazAthlete({ mazId: a, athleteId: athlete, targetSnatch: 140, targetCleanJerk: 170 })
+        Plan.saveMazAthlete({ mazId: b, athleteId: athlete, targetSnatch: 0, targetCleanJerk: 0 })
+        const report = (id, more) => Analysis.individual(Object.assign({ athleteId: athlete, mazId: id, basis: "I",
+            from: "1/2029", weeks: 2, reference: "ziel", competitionWeeks: true }, more))
+        // BW 70 of 140; in the other MAZ 75 kg, which is no percent
+        for (const more of [{ allMaz: true }, { compareMazId: b, compareBasis: "I" }]) {
+            const cells = cellTexts(report(a, more))
+            verify(cells.indexOf("50,0") >= 0 || cells.indexOf("50") >= 0, cells.join("|"))
+            verify(cells.indexOf("75") < 0, cells.join("|"))
+        }
+        verify(cellTexts(report(b, {})).indexOf("75") < 0)
+        verify(allText(report(b, {})).indexOf("dort keine eingetragen") > 0)
+        // Weeks without a MAZ: kg, and nothing about percent
+        verify(cellTexts(report("", {})).indexOf("75") >= 0)
+        verify(allText(report("", {})).indexOf("Zielleistung im MAZ.") < 0)
+        Plan.removeMaz(a)
+        Plan.removeMaz(b)
+    }
 }
