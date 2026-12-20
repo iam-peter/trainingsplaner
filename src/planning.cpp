@@ -409,16 +409,14 @@ bool setPlannedSteps(const QString &owner, int exercise, const QDate &monday, co
     return exec(q);
 }
 
-bool copyPlan(const QString &fromOwner, const QDate &fromMonday, const QString &toOwner,
-              const QDate &toMonday, int weeks)
+namespace {
+
+// copyPlan without a transaction of its own
+bool copyRows(const QString &fromOwner, const QDate &fromMonday, const QString &toOwner, const QDate &toMonday, int weeks)
 {
-    if (weeks <= 0)
-        return true;
     const QDate fromEnd = fromMonday.addDays(7 * (weeks - 1));
     const QDate toEnd = toMonday.addDays(7 * (weeks - 1));
     const qint64 offset = fromMonday.daysTo(toMonday);
-    QSqlDatabase d = QSqlDatabase::database();
-    d.transaction();
     const QDateTime stamp = Database::now();
     bool ok = Database::deleteRows(QStringLiteral("week_targets"),
                                    QStringLiteral("owner = ? AND variant = 'S' AND monday BETWEEN ? AND ?"),
@@ -442,7 +440,45 @@ bool copyPlan(const QString &fromOwner, const QDate &fromMonday, const QString &
     while (ok && q.next())
         ok = setPlannedSteps(toOwner, q.value(1).toInt(), date(q.value(0)).addDays(offset),
                              Steps::parse(q.value(2).toString()));
-    if (!ok) {
+    return ok;
+}
+
+// The athlete's plan of the weeks, copied from the RO, from percent to kg
+bool convertRows(const Maz &m, const MazAthlete &athlete, double weightStep)
+{
+    bool ok = true;
+    for (const WeekTarget &t : targets(athlete.athleteId, m.from, m.to))
+        ok = ok && setTarget(athlete.athleteId, fromRo(t, athlete, weightStep));
+    QSqlQuery q;
+    q.prepare(QStringLiteral("SELECT monday, exercise, steps FROM planned_steps WHERE owner = ? AND monday BETWEEN ? AND ?"));
+    q.addBindValue(athlete.athleteId);
+    q.addBindValue(iso(m.from));
+    q.addBindValue(iso(m.to));
+    ok = ok && exec(q);
+    QList<QPair<QPair<QDate, int>, QList<Step>>> converted;
+    while (ok && q.next()) {
+        const int exercise = q.value(1).toInt();
+        const double target = targetFor(athlete, exercise);
+        QList<Step> steps = Steps::parse(q.value(2).toString());
+        for (Step &s : steps)
+            s.kg = roundToStep(s.kg * target / 100.0, weightStep);
+        converted.append({{date(q.value(0)), exercise}, steps});
+    }
+    for (const auto &c : std::as_const(converted))
+        ok = ok && setPlannedSteps(athlete.athleteId, c.first.second, c.first.first, c.second);
+    return ok;
+}
+
+} // namespace
+
+bool copyPlan(const QString &fromOwner, const QDate &fromMonday, const QString &toOwner,
+              const QDate &toMonday, int weeks)
+{
+    if (weeks <= 0)
+        return true;
+    QSqlDatabase d = QSqlDatabase::database();
+    d.transaction();
+    if (!copyRows(fromOwner, fromMonday, toOwner, toMonday, weeks)) {
         d.rollback();
         return false;
     }
@@ -561,32 +597,15 @@ bool itpFromRo(const QString &mazId, const QString &athleteId, double weightStep
     if (!found)
         return false;
 
-    // The structure first (weeks, load, steps in percent), then convert
-    if (!copyPlan(roOwner(mazId), m.from, athleteId, m.from, m.weeks()))
-        return false;
+    if (m.weeks() <= 0)
+        return true;
+
+    // The structure first (weeks, load, steps in percent), then converted.
+    // One transaction: stopped in between, the percentages would stand in
+    // the athlete's plan as kg, and the plan from before would be gone.
     QSqlDatabase d = QSqlDatabase::database();
     d.transaction();
-    bool ok = true;
-    for (const WeekTarget &t : targets(athleteId, m.from, m.to))
-        ok = ok && setTarget(athleteId, fromRo(t, athlete, weightStep));
-    QSqlQuery q;
-    q.prepare(QStringLiteral("SELECT monday, exercise, steps FROM planned_steps WHERE owner = ? AND monday BETWEEN ? AND ?"));
-    q.addBindValue(athleteId);
-    q.addBindValue(iso(m.from));
-    q.addBindValue(iso(m.to));
-    ok = ok && exec(q);
-    QList<QPair<QPair<QDate, int>, QList<Step>>> converted;
-    while (ok && q.next()) {
-        const int exercise = q.value(1).toInt();
-        const double target = targetFor(athlete, exercise);
-        QList<Step> steps = Steps::parse(q.value(2).toString());
-        for (Step &s : steps)
-            s.kg = roundToStep(s.kg * target / 100.0, weightStep);
-        converted.append({{date(q.value(0)), exercise}, steps});
-    }
-    for (const auto &c : std::as_const(converted))
-        ok = ok && setPlannedSteps(athleteId, c.first.second, c.first.first, c.second);
-    if (!ok) {
+    if (!copyRows(roOwner(mazId), m.from, athleteId, m.from, m.weeks()) || !convertRows(m, athlete, weightStep)) {
         d.rollback();
         return false;
     }

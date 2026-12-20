@@ -1864,7 +1864,25 @@ void TestCore::itpFromRo()
     QVERIFY(Planning::setPlannedSteps(ro, 1, QDate(2027, 3, 1), {{70, 3, 2, 0}, {80, 2, 2, 0}}));
     QVERIFY(Planning::setMeta(ro, {QDate(2027, 3, 8), 4, QStringLiteral("WK"), {}}));
 
-    QVERIFY(Planning::itpFromRo(id, QStringLiteral("muster_erika"), 2.5));
+    // All or nothing: when the conversion fails, the athlete keeps the plan
+    // from before, not the RO's percentages as kg
+    const QString erika = QStringLiteral("muster_erika");
+    QVERIFY(Planning::setTarget(erika, {QDate(2027, 3, 1), 1, 12, 55, 60, 0, 0}));
+    const auto erikasSteps = [&] { return Planning::plannedSteps(erika, 1, QDate(2027, 3, 1), QDate(2027, 3, 1)); };
+    const auto stepsBefore = erikasSteps();
+    QSqlQuery sql;
+    QVERIFY(sql.exec(QStringLiteral("CREATE TEMP TRIGGER fail_steps BEFORE INSERT ON planned_steps"
+                                    " WHEN NEW.owner = 'muster_erika' AND NEW.steps LIKE '0550%'"
+                                    " BEGIN SELECT RAISE(ABORT, 'test'); END")));
+    QVERIFY(!Planning::itpFromRo(id, erika, 2.5));
+    QVERIFY(sql.exec(QStringLiteral("DROP TRIGGER fail_steps")));
+    const QList<WeekTarget> before = Planning::targets(erika, QDate(2027, 3, 1), QDate(2027, 3, 1));
+    QCOMPARE(before.size(), 1);
+    QCOMPARE(before[0].wh, 12);
+    QCOMPARE(before[0].mhg, 55);
+    QCOMPARE(erikasSteps(), stepsBefore);
+
+    QVERIFY(Planning::itpFromRo(id, erika, 2.5));
     const QList<WeekTarget> t = Planning::targets(QStringLiteral("muster_erika"), QDate(2027, 3, 1), QDate(2027, 3, 1));
     QCOMPARE(t.size(), 2);
     // Targets: snatch 80, clean & jerk 100
