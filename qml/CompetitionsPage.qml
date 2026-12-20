@@ -124,8 +124,10 @@ Page {
                 return
             // Read anew: a hidden page only marks its list as stale
             reload()
+            // (the list leaves out midnight, which stands for no time)
             const date = Store.parseDate(dateField.text)
-            edit(list.find(c => c.date === date) || null)
+            const time = timeField.time === "00:00" ? "" : timeField.time
+            edit(list.find(c => c.date === date && c.time === time) || null)
         }
     }
 
@@ -141,10 +143,17 @@ Page {
     // Chosen on another page while this form had edits: they go to the
     // athlete they were made for
     onAthleteIdChanged: {
-        if (dirty && formAthlete !== "" && formAthlete !== athleteId)
+        // Not saved (an impossible time, the day taken): the form stays,
+        // with whose it is, rather than being lost
+        const owner = dirty ? Store.athletes.find(a => a.id === formAthlete) : undefined
+        if (owner && formAthlete !== athleteId) {
             save()
+            if (dirty)
+                error = owner.displayName + ": " + error
+        }
         reload()
-        edit(null)
+        if (!owner || !dirty)
+            edit(null)
     }
     Connections {
         target: Store
@@ -264,7 +273,7 @@ Page {
                 RowLayout {
                     id: dateRow
                     spacing: 8
-                    DateField { id: dateField; onTextEdited: page.dirty = true }
+                    DateField { id: dateField; objectName: "dateField"; onTextEdited: page.dirty = true }
                     TimeField { id: timeField; objectName: "timeField"; onTextEdited: page.dirty = true }
                 }
                 Label { text: "Art:" }
@@ -278,6 +287,7 @@ Page {
                 Label { text: "Wettkampf:" }
                 TextField {
                     id: nameField
+                    objectName: "competitionName"
                     Layout.fillWidth: true
                     Layout.maximumWidth: Theme.fieldWidth
                     onTextEdited: page.dirty = true

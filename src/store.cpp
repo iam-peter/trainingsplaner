@@ -1564,10 +1564,25 @@ QString Store::saveCompetition(const QVariantMap &m, const QString &oldDate, con
     c.note = m.value(QStringLiteral("note")).toString().trimmed();
     const QDate od = QDate::fromString(oldDate, Qt::ISODate);
     const QTime ot = keyTime(oldTime);
-    if (od.isValid() && (od != c.date || ot != c.time))
-        Competitions::remove(c.athleteId, od, ot);
+    const bool rekeyed = od.isValid() && (od != c.date || ot != c.time);
+    // A competition is keyed by athlete, date and time: saving over
+    // another one would replace it, results and all
+    if (!od.isValid() || rekeyed) {
+        for (const Competition &x : Competitions::forAthlete(c.athleteId)) {
+            if (x.date == c.date && x.time == c.time)
+                return QStringLiteral("Am %1 ist %2 schon ein Wettkampf eingetragen (%3). Bitte ein anderes Datum oder "
+                                      "eine andere Zeit angeben oder jenen Wettkampf bearbeiten.")
+                    .arg(Dates::text(c.date),
+                         c.time == QTime(0, 0) ? QStringLiteral("ohne Zeit") : QStringLiteral("um %1").arg(Times::text(c.time)),
+                         x.name.isEmpty() ? Competitions::typeShortNames().value(x.type) : x.name);
+        }
+    }
+    // Saved under the new key before the old one goes, so a failure
+    // loses nothing
     if (!Competitions::save(c))
         return QStringLiteral("Speichern fehlgeschlagen.");
+    if (rekeyed)
+        Competitions::remove(c.athleteId, od, ot);
     bump();
     return QString();
 }

@@ -36,6 +36,49 @@ Item {
             Store.removeCompetition("test_tina", c.date, c.time)
         }
 
+        // A second competition never replaces one with results: not a new
+        // one on its day, nor another one moved there
+        function test_sameDayRefused() {
+            const a = Store.saveAthlete({ lastName: "Doppel", firstName: "Dora", sex: 1 })
+            const b = Store.saveAthlete({ lastName: "Doppel", firstName: "Doris", sex: 1 })
+            const full = { athleteId: a, date: "2031-03-07", name: "DM", type: 1, snatch: [80, 0, 0], cleanJerk: [100, 0, 0] }
+            compare(Store.saveCompetition(full, "", ""), "")
+            page.athleteId = a
+            page.edit(null)
+            findChild(page, "dateField").text = "07.03.2031"
+            findChild(page, "competitionName").text = "Pokal"
+            page.dirty = true
+            verify(!page.leave())
+            verify(page.error.indexOf("DM") > 0, page.error)
+            compare(Store.competitions(a).map(c => c.total), [180])
+
+            // Another athlete chosen elsewhere: the form stays and says whose
+            page.athleteId = b
+            verify(page.dirty)
+            verify(page.error.indexOf("Doppel, Dora") === 0, page.error)
+            compare(Store.competitions(b).length, 0)
+            page.athleteId = a
+
+            // With a time it stands beside the other, and stays shown
+            findChild(page, "timeField").text = "15:00"
+            page.save()
+            compare(page.error, "")
+            compare(page.current.name, "Pokal")
+            compare(Store.competitions(a).length, 2)
+
+            // Moved onto the other's date and time: refused, both stay
+            const moved = Object.assign({}, full, { name: "Pokal", snatch: [0, 0, 0], cleanJerk: [0, 0, 0] })
+            verify(Store.saveCompetition(moved, "2031-03-07", "15:00") !== "")
+            compare(Store.competitions(a).length, 2)
+            // Saved in place, and moved to a free day
+            compare(Store.saveCompetition(full, "2031-03-07", ""), "")
+            compare(Store.saveCompetition(Object.assign({}, full, { date: "2031-03-08" }), "2031-03-07", ""), "")
+            compare(Store.competitions(a).map(c => c.date), ["2031-03-08", "2031-03-07"])
+            page.edit(null)
+            Store.removeAthlete(a)
+            Store.removeAthlete(b)
+        }
+
         // The norm to draw: KET 2026 NK1 or PK, or the old program's table
         function test_normChoice() {
             const year = new Date().getFullYear()

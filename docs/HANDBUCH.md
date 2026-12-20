@@ -790,7 +790,9 @@ Links die Wettkämpfe des Sportlers mit Zweikampf, rechts der gewählte:
 Datum, Art, Name, Ort, Körpergewicht und die drei Versuche im Reißen und
 Stoßen. Einen **Fehlversuch** markieren Sie mit der Leertaste oder einem
 Rechtsklick ins Feld: Er wird rot und durchgestrichen. Den Zweikampf
-rechnet das Programm aus den besten gültigen Versuchen.
+rechnet das Programm aus den besten gültigen Versuchen. Zwei Wettkämpfe
+am selben Tag brauchen verschiedene Zeiten; ohne sie weist das Programm
+den zweiten ab, statt den ersten zu ersetzen.
 
 Die Beispieldaten haben je Sportler eine Landesmeisterschaft in jedem
 der fünf Jahre davor, so hat die Entwicklungskurve genug Jahre.
