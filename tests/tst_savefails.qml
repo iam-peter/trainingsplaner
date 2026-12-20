@@ -138,7 +138,8 @@ Item {
         }
 
         // Laststufen still being typed: kept, and the program can still
-        // end. A text that cannot be read is the coach's to put right
+        // end. A text that cannot be read is the coach's to put right; one
+        // that could not be stored goes in once it can, also out of view
         function test_steps() {
             const w = createTemporaryObject(mainComponent, null)
             w.athlete = athlete
@@ -147,6 +148,7 @@ Item {
             const page = w.planningPage
             page.showTab("laststufen")
             page.chooseMaz("")
+            page.ownWeeks = 52
             const list = findChild(page, "stepsList")
             const field = () => findChild(list, "steps0")
             tryVerify(() => list.itemAtIndex(0) !== null) // laid out
@@ -163,8 +165,12 @@ Item {
             compare(field().text, "80/3/2")
             ask.reject()
             tryCompare(ask, "visible", false)
+            list.positionViewAtIndex(51, ListView.End)
+            tryVerify(() => list.itemAtIndex(0) === null)
             testDatabase.setReadOnly(false)
-            verify(page.leave())
+            w.close()
+            tryCompare(w, "visible", false)
+            verify(!ask.visible)
             verify(!page.saveFailed())
             compare(Plan.plannedSteps(athlete, page.stepsOf, page.ownFrom, 1)[0].text, "80/3/2")
         }

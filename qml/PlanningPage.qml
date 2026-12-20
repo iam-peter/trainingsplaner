@@ -79,6 +79,8 @@ Page {
             const row = stepsList.itemAtIndex(i)
             if (row)
                 row.commit()
+            else if (stepModel.get(i).draft !== "")
+                retrySteps(i)
         }
         const unread = firstDraft()
         if (unread >= 0) {
@@ -496,6 +498,19 @@ Page {
             else
                 stepModel.append(Object.assign({ draft: "", refused: false }, row))
         })
+    }
+    // A row scrolled out of view has no field to commit: its text is tried
+    // again from the model, as it may well go in by now
+    function retrySteps(i) {
+        const row = stepModel.get(i)
+        const typed = row.draft
+        const problem = Plan.setPlannedSteps(owner, stepsOf, row.monday, typed)
+        stepModel.setProperty(i, "draft", problem !== "" ? typed : "")
+        stepModel.setProperty(i, "refused", problem.startsWith("Speichern fehlgeschlagen"))
+        if (problem !== "")
+            stepsError.text = row.label + ": " + problem
+        else if (firstDraft() < 0)
+            stepsError.text = ""
     }
     // The first row whose text could not be stored, -1 without one
     function firstDraft() {
