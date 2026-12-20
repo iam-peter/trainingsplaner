@@ -65,6 +65,8 @@ public:
     Q_INVOKABLE QVariantMap redo(const QString &owner);
 
     Q_INVOKABLE QString roOwner(const QString &mazId) const;
+    // Why it cannot be made ("Für … fehlt im MAZ …"), "" when it can
+    Q_INVOKABLE QString itpFromRoProblem(const QString &mazId, const QString &athleteId) const;
     // ITP of an athlete from the MAZ's RO
     Q_INVOKABLE bool itpFromRo(const QString &mazId, const QString &athleteId);
     // Scales the plan of an owner: {owner, from, to (Mondays), exercises,

@@ -594,6 +594,40 @@ WeekTarget fromRo(WeekTarget ro, const MazAthlete &a, double weightStep)
     return ro;
 }
 
+QStringList missingTargets(const QString &mazId, const QString &athleteId)
+{
+    const Maz m = maz(mazId);
+    MazAthlete athlete;
+    for (const MazAthlete &a : mazAthletes(mazId)) {
+        if (a.athleteId == athleteId)
+            athlete = a;
+    }
+    // The exercises the RO has percentages for
+    QSet<int> exercises;
+    for (const WeekTarget &t : targets(roOwner(mazId), m.from, m.to)) {
+        if (t.mhg > 0 || t.bw > 0)
+            exercises.insert(t.exercise);
+    }
+    const auto steps = allPlannedSteps(roOwner(mazId), m.from, m.to);
+    for (auto it = steps.cbegin(); it != steps.cend(); ++it) {
+        if (!it.value().isEmpty())
+            exercises.insert(it.key().second);
+    }
+    bool snatch = false, cleanJerk = false;
+    for (int exercise : std::as_const(exercises)) {
+        const Exercise *e = Catalog::find(exercise);
+        const bool ofSnatch = e && e->lift == Exercise::Snatch;
+        snatch = snatch || exercise < 0 || ofSnatch; // a complex needs both
+        cleanJerk = cleanJerk || exercise < 0 || !ofSnatch;
+    }
+    QStringList missing;
+    if (snatch && athlete.targetSnatch <= 0)
+        missing.append(QStringLiteral("Reißen"));
+    if (cleanJerk && athlete.targetCleanJerk <= 0)
+        missing.append(QStringLiteral("Stoßen"));
+    return missing;
+}
+
 bool itpFromRo(const QString &mazId, const QString &athleteId, double weightStep)
 {
     const Maz m = maz(mazId);
@@ -607,7 +641,8 @@ bool itpFromRo(const QString &mazId, const QString &athleteId, double weightStep
             found = true;
         }
     }
-    if (!found)
+    // Without a target every weight would be 0 kg
+    if (!found || !missingTargets(mazId, athleteId).isEmpty())
         return false;
 
     if (m.weeks() <= 0)

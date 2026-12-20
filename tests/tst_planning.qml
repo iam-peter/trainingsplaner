@@ -13,6 +13,8 @@ Item {
         exercises: [1, -2]
     }
 
+    Component { id: pageComponent; PlanningPage { anchors.fill: parent } }
+
     TestCase {
         name: "Planning"
         when: windowShown
@@ -78,6 +80,43 @@ Item {
             compare(rows[1].text, "")
             compare(Plan.setPlannedSteps("test_tina", 3, monday, ""), "")
             compare(Plan.plannedSteps("test_tina", 3, monday, 1)[0].text, "")
+        }
+
+        // Without a target in the MAZ there are no kg: the plan stays as
+        // it is and the program says what is missing
+        function test_templateNeedsTargets() {
+            const id = Plan.saveMaz({ name: "Ohne Ziel", shortName: "OZ", sex: 1, from: "10/2032", to: "12/2032" }).id
+            const week = Plan.maz(id).fromMonday, ro = Plan.roOwner(id)
+            const kg = () => Plan.itpForWeek("test_tina", week, 1).mhg
+            Plan.setWeekTarget({ owner: ro, monday: week, exercise: 1, wh: 20, mhg: 80 })
+            Plan.setWeekTarget({ owner: "test_tina", monday: week, exercise: 1, wh: 10, mhg: 55 })
+            Plan.saveMazAthlete({ mazId: id, athleteId: "test_tina", targetCleanJerk: 100 })
+            const page = createTemporaryObject(pageComponent, window, { athleteId: "test_tina", mazId: id })
+            const dialog = findChild(page, "templateDialog"), error = findChild(page, "templateError")
+            dialog.open()
+            tryCompare(dialog, "opened", true)
+            dialog.accept()
+            tryCompare(error, "opened", true)
+            verify(error.text.indexOf("Zielleistung im Reißen.") > 0, error.text)
+            compare(kg(), 55)
+            error.close()
+            tryCompare(error, "visible", false)
+
+            // The snatch alone is enough for a RO of the snatch
+            Plan.saveMazAthlete({ mazId: id, athleteId: "test_tina", targetSnatch: 80 })
+            compare(Plan.itpFromRoProblem(id, "test_tina"), "")
+            dialog.open()
+            tryCompare(dialog, "opened", true)
+            dialog.accept()
+            compare(kg(), 65)
+            verify(!error.visible)
+            // Weight steps of the clean & jerk need its target too
+            compare(Plan.setPlannedSteps(ro, 19, week, "80/3/2"), "")
+            verify(Plan.itpFromRoProblem(id, "test_tina").indexOf("im Stoßen.") > 0)
+            verify(!Plan.itpFromRo(id, "test_tina"))
+            compare(kg(), 65)
+            Plan.setWeekTarget({ owner: "test_tina", monday: week, exercise: 1, wh: 0 })
+            Plan.removeMaz(id)
         }
     }
 }

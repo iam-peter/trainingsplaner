@@ -278,6 +278,16 @@ QString Plan::roOwner(const QString &mazId) const
     return Planning::roOwner(mazId);
 }
 
+QString Plan::itpFromRoProblem(const QString &mazId, const QString &athleteId) const
+{
+    const QStringList missing = Planning::missingTargets(mazId, athleteId);
+    if (missing.isEmpty())
+        return QString();
+    return QStringLiteral("Für %1 fehlt im MAZ die Zielleistung im %2. Ohne sie lassen sich die Prozente der "
+                          "Rahmenorientierung nicht in kg umrechnen; sie steht unter „MAZ“ bei den Sportlern.")
+        .arg(Database::athlete(athleteId).fullName(), missing.join(QStringLiteral(" und im ")));
+}
+
 bool Plan::itpFromRo(const QString &mazId, const QString &athleteId)
 {
     const Maz m = Planning::maz(mazId);

@@ -141,9 +141,12 @@ double targetFor(const MazAthlete &a, int exercise);
 // the athlete's target, rounded to the weight step; WH, reps and sets as
 // they are
 WeekTarget fromRo(WeekTarget ro, const MazAthlete &a, double weightStep);
+// The targets an athlete lacks in a MAZ for the percentages of its RO:
+// "Reißen", "Stoßen", both or none
+QStringList missingTargets(const QString &mazId, const QString &athleteId);
 // ITP of an athlete from the RO of a MAZ: percentages to kg with the
 // athlete's targets, rounded to the weight step. Replaces the athlete's
-// plan in the MAZ weeks.
+// plan in the MAZ weeks. False, changing nothing, when a target is missing.
 bool itpFromRo(const QString &mazId, const QString &athleteId, double weightStep);
 
 // Actual weekly figures of an exercise or group (-1..-7) from the week plans

@@ -432,9 +432,23 @@ Page {
     onFromMondayChanged: reloadSteps()
     onWeeksChanged: reloadSteps()
 
+    // Why a template could not be taken over
+    AppDialog {
+        id: templateError
+        objectName: "templateError"
+        property alias text: templateErrorLabel.text
+        title: "Vorlage nicht übernommen"
+        standardButtons: Dialog.Ok
+        Label {
+            id: templateErrorLabel
+            width: 460
+            wrapMode: Text.Wrap
+        }
+    }
     // Template: RO of the MAZ, or another athlete's / MAZ's plan
     AppDialog {
         id: templateDialog
+        objectName: "templateDialog"
         title: "Vorlage übernehmen"
         standardButtons: Dialog.Ok | Dialog.Cancel
         onAboutToShow: fromRo.checked = !page.roMode && page.maz !== null
@@ -481,7 +495,11 @@ Page {
         }
         onAccepted: {
             if (fromRo.checked && page.maz) {
-                Plan.itpFromRo(page.mazId, page.athleteId)
+                const problem = Plan.itpFromRoProblem(page.mazId, page.athleteId)
+                if (problem !== "" || !Plan.itpFromRo(page.mazId, page.athleteId)) {
+                    templateError.text = problem || Store.saveError()
+                    templateError.open()
+                }
                 return
             }
             const src = otherMaz.model[otherMaz.currentIndex]
