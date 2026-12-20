@@ -190,7 +190,8 @@ One of any other version, or any other file, is refused, not changed.
 | **Website** | publishes `pages/` on GitHub Pages; the page finds the newest release and nightly by itself |
 
 To release: bump `project(... VERSION ...)` in `CMakeLists.txt`, wait for
-(or start) the nightly, then run *Promote Release*.
+(or start) the nightly, then run *Promote Release*. It refuses a version
+other than the one the nightly was built with.
 
 ## Command line
 

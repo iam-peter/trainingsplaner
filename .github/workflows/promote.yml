@@ -32,6 +32,22 @@ jobs:
           gh release download nightly --repo "$GH_REPO" --dir artifacts
           gh api "repos/$GH_REPO/commits/nightly" --jq '.sha' > nightly-sha
 
+      # The program compares the release's version with its own. Promoted
+      # under a higher one, it would offer the same update at every start.
+      # The package's version starts with the one in CMakeLists.txt.
+      - name: Compare with the version built
+        env:
+          VERSION: ${{ inputs.version }}
+        run: |
+          set -euo pipefail
+          built=$(dpkg-deb -f artifacts/trainingsplaner-linux-x64.deb Version)
+          built="${built%%+git*}"
+          if [ "${VERSION%%-*}" != "$built" ]; then
+            echo "The nightly was built as $built, not ${VERSION%%-*}." >&2
+            echo "Set the version in CMakeLists.txt and run the nightly first." >&2
+            exit 1
+          fi
+
       # The nightly's files with the release's version. A pre-release
       # suffix takes a ~, which dpkg sorts before the release itself.
       - name: Version the Debian package
