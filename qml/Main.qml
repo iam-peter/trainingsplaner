@@ -378,6 +378,33 @@ ApplicationWindow {
         }
     }
 
+    AppDialog {
+        id: undoError
+        objectName: "undoError"
+        property string reason
+        title: "Rückgängig und Wiederholen"
+        standardButtons: Dialog.Ok
+        ColumnLayout {
+            Label {
+                Layout.preferredWidth: 420
+                wrapMode: Text.Wrap
+                text: "Das ließ sich nicht speichern; es bleibt alles, wie es war. (" + undoError.reason + ")"
+            }
+        }
+        function show(reason) {
+            undoError.reason = reason
+            open()
+        }
+    }
+    Connections {
+        target: Store
+        function onUndoFailed(reason) { undoError.show(reason) }
+    }
+    Connections {
+        target: Plan
+        function onUndoFailed(reason) { undoError.show(reason) }
+    }
+
     // Undo and redo changes to sessions from every page; they show the week
     // that changed. While a plan is shown (ITP, RO, Laststufen) it is the
     // plan's own changes. Text fields keep their own Ctrl+Z.

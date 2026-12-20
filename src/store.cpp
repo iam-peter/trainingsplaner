@@ -1350,9 +1350,19 @@ bool Store::changeWeek(const QString &label, const QString &athleteId, const QSt
     return ok;
 }
 
-QVariantMap Store::restore(const WeekChange &c, bool back)
+QVariantMap Store::restore(bool back)
 {
-    Database::replaceSessions(c.athleteId, c.monday, c.variant, back ? c.before : c.after);
+    QList<WeekChange> &from = back ? m_undo : m_redo;
+    if (from.isEmpty())
+        return {};
+    const WeekChange c = from.last();
+    if (!Database::replaceSessions(c.athleteId, c.monday, c.variant, back ? c.before : c.after)) {
+        emit undoFailed(Database::lastError());
+        return {};
+    }
+    // Only now: the steps stay as they are while the week does
+    from.removeLast();
+    (back ? m_redo : m_undo).append(c);
     emit undoChanged();
     bump();
     return {
@@ -1365,20 +1375,12 @@ QVariantMap Store::restore(const WeekChange &c, bool back)
 
 QVariantMap Store::undo()
 {
-    if (m_undo.isEmpty())
-        return {};
-    const WeekChange c = m_undo.takeLast();
-    m_redo.append(c);
-    return restore(c, true);
+    return restore(true);
 }
 
 QVariantMap Store::redo()
 {
-    if (m_redo.isEmpty())
-        return {};
-    const WeekChange c = m_redo.takeLast();
-    m_undo.append(c);
-    return restore(c, false);
+    return restore(false);
 }
 
 QString Store::colorScheme() const

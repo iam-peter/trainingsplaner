@@ -85,8 +85,11 @@ QString Plan::redoLabel(const QString &owner) const
 QVariantMap Plan::undo(const QString &owner)
 {
     PlanHistory::Place p;
-    if (!PlanHistory::instance().undo(owner, &p))
+    if (!PlanHistory::instance().undo(owner, &p)) {
+        if (!undoLabel(owner).isEmpty())
+            emit undoFailed(Database::lastError());
         return {};
+    }
     emit changed();
     return placeMap(p);
 }
@@ -94,8 +97,11 @@ QVariantMap Plan::undo(const QString &owner)
 QVariantMap Plan::redo(const QString &owner)
 {
     PlanHistory::Place p;
-    if (!PlanHistory::instance().redo(owner, &p))
+    if (!PlanHistory::instance().redo(owner, &p)) {
+        if (!redoLabel(owner).isEmpty())
+            emit undoFailed(Database::lastError());
         return {};
+    }
     emit changed();
     return placeMap(p);
 }

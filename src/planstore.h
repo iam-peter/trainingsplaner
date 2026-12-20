@@ -125,6 +125,7 @@ public:
     Q_INVOKABLE QString mondayFromLabel(const QString &label) const;
 
 signals:
+    void undoFailed(const QString &reason); // as Store's
     void changed();
     void undoChanged();
 

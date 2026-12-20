@@ -32,6 +32,23 @@ TestCase {
                     Store.removeSession(athlete, monday, v, d, n)
     }
 
+    SignalSpy { id: failed; target: Store; signalName: "undoFailed" }
+
+    // A step that cannot be stored stays a step to take back
+    function test_undoFails() {
+        save(1, 1, "Dehnen")
+        testDatabase.setReadOnly(true)
+        const r = Store.undo()
+        testDatabase.setReadOnly(false)
+        compare(r.athleteId, undefined)
+        compare(failed.count, 1)
+        compare(Store.undoLabel, "Montag 1. TE speichern")
+        compare(lineTexts(session("P", 1, 1)), "Dehnen")
+        Store.undo()
+        compare(session("P", 1, 1), null)
+        compare(failed.count, 1)
+    }
+
     function test_undoRedoSaveAndDelete() {
         save(1, 1, "Dehnen")
         compare(Store.undoLabel, "Montag 1. TE speichern")

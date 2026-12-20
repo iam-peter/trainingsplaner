@@ -378,6 +378,9 @@ public:
                                   const QString &variant, const QUrl &file, bool open);
 
 signals:
+    // A step could not be taken back or forward again, and why; the week
+    // and the steps are as before
+    void undoFailed(const QString &reason);
     // A competition has another date: forms that hold it follow
     void competitionMoved(const QString &athleteId, const QString &oldDate, const QString &time, const QString &date);
     void athletesChanged();
@@ -427,5 +430,5 @@ private:
     };
     QList<WeekChange> m_undo;
     QList<WeekChange> m_redo;
-    QVariantMap restore(const WeekChange &change, bool back);
+    QVariantMap restore(bool back);
 };
