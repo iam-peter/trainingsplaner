@@ -19,20 +19,58 @@ struct WeekBucket
 {
     QList<Step> steps;
     QSet<int> sessions; // day * 10 + number, the sessions it is in
-    WeekTarget target; // ITP basis
-    bool hasTarget = false;
+    QList<WeekTarget> targets; // ITP basis
+    int wh15 = 0; // the reps of K1-5 among them
 };
 
-int keyFor(int exercise, bool groups)
+// The complex of an exercise or of a complex's own number, 0 outside K1-7
+int groupOf(int exercise)
 {
-    if (!groups)
-        return exercise;
+    if (exercise < 0)
+        return -exercise;
     const Exercise *e = Catalog::find(exercise);
-    return e && e->group >= 1 && e->group <= Catalog::summaryGroups ? -e->group : 0;
+    return e && e->group >= 1 && e->group <= Catalog::summaryGroups ? e->group : 0;
+}
+
+// The rows an exercise counts in; for an ITP also a complex (-1..-7)
+QList<int> keysFor(int exercise, const Params &p)
+{
+    if (!p.groups)
+        return exercise > 0 ? QList<int>{exercise} : QList<int>();
+    const int g = groupOf(exercise);
+    if (g == 0)
+        return {};
+    QList<int> keys;
+    // An ITP plans its complexes by themselves, so its exercises do not
+    // count there a second time
+    if (p.basis != Basis::Itp || exercise < 0) {
+        keys.append(-g);
+        if (p.sums) {
+            keys.append(K17);
+            if (g <= 5)
+                keys.append(K15);
+        }
+    }
+    const Exercise *e = p.sums && exercise > 0 ? Catalog::find(exercise) : nullptr;
+    if (e && e->lift == Exercise::Snatch)
+        keys.append(SnatchLift);
+    else if (e && e->lift == Exercise::CleanAndJerk)
+        keys.append(CleanJerkLift);
+    return keys;
 }
 
 QString nameFor(int key)
 {
+    switch (key) {
+    case K15:
+        return QStringLiteral("K1-5");
+    case K17:
+        return QStringLiteral("K1-7");
+    case SnatchLift:
+        return QStringLiteral("Reißen");
+    case CleanJerkLift:
+        return QStringLiteral("Stoßen");
+    }
     if (key < 0)
         return QStringLiteral("K%1").arg(-key);
     return QStringLiteral("%1 %2").arg(key).arg(Catalog::name(key));
@@ -118,24 +156,40 @@ Section section(const Params &p)
 
     // Collect per row and week
     QMap<int, QMap<int, WeekBucket>> buckets; // key -> week index -> bucket
+    QMap<int, QSet<int>> exercises;           // key -> the exercises in it
+    QList<int> all15(p.weeks, 0), all17(p.weeks, 0); // WH of K1-5 and K1-7, for the shares
     if (p.basis == Basis::Itp) {
         for (const WeekTarget &t : Planning::targets(p.athleteId, p.from, to)) {
-            const int key = p.groups ? (t.exercise < 0 ? t.exercise : 0) : (t.exercise > 0 ? t.exercise : 0);
-            if (key == 0)
-                continue;
-            WeekBucket &b = buckets[key][int(p.from.daysTo(t.monday) / 7)];
-            b.target = t;
-            b.hasTarget = true;
+            const int i = int(p.from.daysTo(t.monday) / 7);
+            const int g = groupOf(t.exercise);
+            if (t.exercise < 0) {
+                all17[i] += t.wh;
+                all15[i] += g <= 5 ? t.wh : 0;
+            }
+            for (int key : keysFor(t.exercise, p)) {
+                WeekBucket &b = buckets[key][i];
+                b.targets.append(t);
+                b.wh15 += g >= 1 && g <= 5 ? t.wh : 0;
+                if (t.exercise > 0 && !s.excluded[i])
+                    exercises[key].insert(t.exercise);
+            }
         }
     } else {
         const Variant v = p.basis == Basis::Plan ? Variant::Plan : Variant::Actual;
         for (const Database::WeightLine &l : fromWeekBest(Database::weightLines(p.athleteId, v, p.from, to), p.minWeekBest)) {
-            const int key = keyFor(l.exercise, p.groups);
-            if (key == 0)
-                continue;
-            WeekBucket &b = buckets[key][int(p.from.daysTo(l.monday) / 7)];
-            b.steps += l.steps;
-            b.sessions.insert(l.day * 10 + l.number);
+            const int i = int(p.from.daysTo(l.monday) / 7);
+            const int g = groupOf(l.exercise);
+            const int wh = Steps::compute(l.steps).wh;
+            all17[i] += g >= 1 ? wh : 0;
+            all15[i] += g >= 1 && g <= 5 ? wh : 0;
+            for (int key : keysFor(l.exercise, p)) {
+                WeekBucket &b = buckets[key][i];
+                b.steps += l.steps;
+                b.sessions.insert(l.day * 10 + l.number);
+                b.wh15 += g >= 1 && g <= 5 ? wh : 0;
+                if (!s.excluded[i])
+                    exercises[key].insert(l.exercise);
+            }
         }
         for (int i = 0; i < p.weeks; ++i) {
             if (s.excluded[i])
@@ -168,30 +222,78 @@ Section section(const Params &p)
         Row r;
         r.key = it.key();
         r.name = nameFor(r.key);
-        const double refKg = hasRef ? Planning::targetFor(ref, r.key) : 0;
+        r.exercises = int(exercises.value(r.key).size());
+        const double refKg = !hasRef                  ? 0
+                             : r.key == SnatchLift    ? ref.targetSnatch
+                             : r.key == CleanJerkLift ? ref.targetCleanJerk
+                                                      : Planning::targetFor(ref, r.key);
         r.percent = refKg > 0;
         auto scale = [&](double kg) { return has(kg) && r.percent ? kg * 100.0 / refKg : kg; };
 
         QList<Step> allSteps;
         double whSum = 0, tonnage = 0, sets = 0, setReps = 0, anwSum = 0;
+        double weighted = 0; // ITP: the reps with a MHG
+        double wh15 = 0, sum15 = 0, sum17 = 0;
+        auto noValue = [&r] {
+            for (QList<double> *l : {&r.wh, &r.mhg, &r.bw, &r.sg, &r.anw, &r.t, &r.share15, &r.share17})
+                l->append(none);
+            r.bwReps.append(0);
+            r.bwSets.append(0);
+        };
+        // The shares of a week; the period's are those of its sums
+        auto shares = [&](int i, int wh, int of15) {
+            r.share17.append(all17[i] > 0 ? wh * 100.0 / all17[i] : none);
+            r.share15.append(all15[i] > 0 && of15 > 0 ? of15 * 100.0 / all15[i] : none);
+            wh15 += of15;
+        };
         QList<QPair<double, int>> attempts; // (kg, set size), one per valid repetition
         for (int i = 0; i < p.weeks; ++i) {
             const WeekBucket b = it.value().value(i);
             if (s.excluded[i]) {
-                r.wh.append(none); r.mhg.append(none); r.bw.append(none); r.sg.append(none); r.anw.append(none);
+                noValue();
                 continue;
             }
+            sum15 += all15[i];
+            sum17 += all17[i];
             if (p.basis == Basis::Itp) {
-                const WeekTarget &t = b.target;
-                r.wh.append(b.hasTarget && t.wh > 0 ? double(t.wh) : none);
-                r.mhg.append(b.hasTarget && t.mhg > 0 ? scale(t.mhg) : none);
-                r.bw.append(b.hasTarget && t.bw > 0 ? scale(t.bw) : none);
+                // Of several targets: their reps, the mean weight of those
+                // with one, the heaviest
+                int wh = 0, weightedWeek = 0;
+                double kg = 0, best = 0, mean = 0;
+                WeekTarget top;
+                for (const WeekTarget &t : b.targets) {
+                    wh += t.wh;
+                    mean = qMax(mean, t.mhg);
+                    if (t.mhg > 0) {
+                        weightedWeek += t.wh;
+                        kg += t.wh * t.mhg;
+                    }
+                    if (t.bw > best) {
+                        best = t.bw;
+                        top = t;
+                    }
+                }
+                if (wh == 0 && mean == 0 && best == 0) {
+                    noValue();
+                    continue;
+                }
+                r.wh.append(wh > 0 ? double(wh) : none);
+                r.mhg.append(weightedWeek > 0 ? scale(kg / weightedWeek) : mean > 0 ? scale(mean) : none);
+                r.bw.append(best > 0 ? scale(best) : none);
+                r.bwReps.append(top.bwReps);
+                r.bwSets.append(top.bwSets);
                 r.sg.append(none);
                 r.anw.append(none);
-                if (b.hasTarget && t.wh > 0) {
-                    whSum += t.wh;
-                    tonnage += t.wh * t.mhg;
+                r.t.append(kg > 0 ? kg / 1000 : none);
+                if (wh > 0)
+                    shares(i, wh, b.wh15);
+                else {
+                    r.share15.append(none);
+                    r.share17.append(none);
                 }
+                whSum += wh;
+                tonnage += kg;
+                weighted += weightedWeek;
                 continue;
             }
             const Stats st = Steps::compute(b.steps);
@@ -208,7 +310,7 @@ Section section(const Params &p)
             sets += weekSets;
             setReps += weekReps;
             if (st.wh == 0) {
-                r.wh.append(none); r.mhg.append(none); r.bw.append(none); r.sg.append(none); r.anw.append(none);
+                noValue();
                 continue;
             }
             whSum += st.wh;
@@ -216,18 +318,30 @@ Section section(const Params &p)
             r.wh.append(st.wh);
             r.mhg.append(scale(st.tonnage / st.wh));
             r.bw.append(scale(st.bw));
+            r.bwReps.append(st.bwReps);
+            r.bwSets.append(st.bwSets);
+            r.t.append(st.tonnage / 1000);
+            shares(i, st.wh, b.wh15);
             r.sg.append(weekSets > 0 ? double(weekReps) / weekSets : none);
             r.anw.append(double(b.sessions.size()));
             anwSum += b.sessions.size();
         }
-        if (whSum <= 0)
+        // An ITP or RO can plan a weight without its reps
+        if (whSum <= 0 && !has(maxOf(r.mhg)) && !has(maxOf(r.bw)))
             continue;
 
         r.whTotal = whSum;
         r.whPerWeek = s.countedWeeks > 0 ? whSum / s.countedWeeks : none;
         r.whTrend = slope(r.wh);
         r.mhgMax = maxOf(r.mhg);
-        r.mhgPeriod = tonnage > 0 ? scale(tonnage / whSum) : none;
+        r.mhgPeriod = tonnage > 0 ? scale(tonnage / (p.basis == Basis::Itp ? weighted : whSum)) : none;
+        r.tTotal = tonnage > 0 ? tonnage / 1000 : none;
+        r.tPerWeek = tonnage > 0 && s.countedWeeks > 0 ? tonnage / 1000 / s.countedWeeks : none;
+        r.tTrend = slope(r.t);
+        r.share15Period = sum15 > 0 && wh15 > 0 ? wh15 * 100 / sum15 : none;
+        r.share15Trend = slope(r.share15);
+        r.share17Period = sum17 > 0 && whSum > 0 ? whSum * 100 / sum17 : none;
+        r.share17Trend = slope(r.share17);
         r.mhgTrend = slope(r.mhg);
         r.bwMax = maxOf(r.bw);
         r.bwTrend = slope(r.bw);
@@ -261,10 +375,12 @@ Section section(const Params &p)
     return s;
 }
 
-LoadTable loadTable(const QString &athleteId, Variant variant, int exercise, const QDate &from, int weeks)
+LoadTable loadTable(const QString &athleteId, Variant variant, int exercise, const QDate &from, int weeks,
+                    const QList<QDate> &skip)
 {
     LoadTable t;
-    QMap<double, QList<int>> byKg;
+    struct Line { QList<int> reps, setSize, failed; };
+    QMap<double, Line> byKg;
     for (int i = 0; i < weeks; ++i)
         t.weeks.append(from.addDays(7 * i));
     if (weeks <= 0)
@@ -272,21 +388,27 @@ LoadTable loadTable(const QString &athleteId, Variant variant, int exercise, con
     for (const Database::ExerciseUse &u : Database::exerciseUses(athleteId, variant, exercise, from,
                                                                   from.addDays(7 * (weeks - 1)))) {
         const int w = int(from.daysTo(u.monday) / 7);
+        if (skip.contains(u.monday))
+            continue;
         for (const Step &s : u.steps) {
             if (Steps::validReps(s) == 0)
                 continue;
-            QList<int> &row = byKg[s.kg];
-            if (row.isEmpty())
-                row = QList<int>(weeks, 0);
-            row[w] += Steps::validReps(s);
+            Line &line = byKg[s.kg];
+            if (line.reps.isEmpty())
+                line.reps = line.setSize = line.failed = QList<int>(weeks, 0);
+            line.reps[w] += Steps::validReps(s);
+            line.setSize[w] = qMax(line.setSize[w], s.reps);
+            line.failed[w] += s.failed;
         }
     }
     for (auto it = byKg.cend(); it != byKg.cbegin();) {
         --it;
         t.kg.append(it.key());
-        t.reps.append(it.value());
+        t.reps.append(it.value().reps);
+        t.setSize.append(it.value().setSize);
+        t.failed.append(it.value().failed);
         int sum = 0;
-        for (int v : it.value())
+        for (int v : it.value().reps)
             sum += v;
         t.totals.append(sum);
     }

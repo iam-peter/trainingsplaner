@@ -19,6 +19,11 @@ enum class Reference { Absolute, MazTarget, MazCompetition };
 constexpr double none = std::numeric_limits<double>::quiet_NaN();
 inline bool has(double v) { return !std::isnan(v); }
 
+// Rows that gather several complexes, beside K1..K7 (-1..-7): the old
+// program's K 1-5, K 1-7, Reissen and Stossen (each the exercises of one
+// lift in K1-7, as the catalogue sorts them)
+enum SumKey { K15 = -15, K17 = -17, SnatchLift = -101, CleanJerkLift = -102 };
+
 struct Params
 {
     QString athleteId;
@@ -26,6 +31,7 @@ struct Params
     int weeks = 0;
     Basis basis = Basis::Actual;
     bool groups = false;          // rows K1..K7 instead of exercises
+    bool sums = false;            // with groups: the SumKey rows as well
     bool includeCompetitionWeeks = false;
     Reference reference = Reference::Absolute;
     QString mazId;                // for the reference values
@@ -37,10 +43,14 @@ struct Params
 // One exercise or group over the weeks of a period
 struct Row
 {
-    int key = 0;      // exercise, or -1..-7 for K1..K7
+    int key = 0;      // exercise, -1..-7 for K1..K7, or a SumKey
     QString name;
     QList<double> wh, mhg, bw, sg; // per week, none = no value
     QList<double> anw;             // sessions with the row a week (IDA's "Anw")
+    QList<int> bwReps, bwSets;     // reps and sets at the week's BW, 0 unknown
+    // Per week: tonnage in t, and the share ("Ant") of the WH of K1-5 and
+    // of K1-7 in percent; of K1-5 only exercises of K1-5 count
+    QList<double> t, share15, share17;
     // Summaries, as the old program's legend:
     // WH:  total, per week, trend per week
     // MHG: best week, period MHG, trend per week
@@ -52,6 +62,10 @@ struct Row
     double sgMean = none, sgTop30 = none, failed = none;
     // Anw: sessions with it, per week, share of all sessions in percent
     double anwTotal = none, anwPerWeek = none, anwShare = none;
+    double tTotal = none, tPerWeek = none, tTrend = none;
+    double share15Period = none, share15Trend = none;
+    double share17Period = none, share17Trend = none;
+    int exercises = 0;    // how many different ones are in it
     bool percent = false; // MHG/BW values in percent of the reference
 };
 
@@ -65,6 +79,8 @@ struct Section
     QList<Row> rows;
 };
 
+// For a framework plan (RO) the athlete is its owner ("#" + MAZ) and the
+// basis Itp: MHG and BW are then its own percent values
 Section section(const Params &p);
 
 // Least-squares slope through the defined values (per index step)
@@ -77,9 +93,12 @@ struct LoadTable
     QList<QDate> weeks;
     QList<double> kg;
     QList<QList<int>> reps; // [kg index][week index]
+    QList<QList<int>> setSize; // the largest set there
+    QList<QList<int>> failed;
     QList<int> totals;      // per kg
 };
-LoadTable loadTable(const QString &athleteId, Variant variant, int exercise, const QDate &from, int weeks);
+LoadTable loadTable(const QString &athleteId, Variant variant, int exercise, const QDate &from, int weeks,
+                    const QList<QDate> &skip = {});
 
 // The heaviest weight per set size (1 to 10 reps a set) of each weight
 // exercise in a period, as IDA's "BW/SG": steps whose every attempt

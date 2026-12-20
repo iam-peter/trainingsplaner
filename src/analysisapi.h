@@ -23,7 +23,9 @@ public:
     //     compareMazId, compareBasis ("I", "P", "T", "R" = framework plan), allMaz,
     //     loadExercise (0 = none)}
     Q_INVOKABLE QVariantMap individual(const QVariantMap &p) const;
-    // p: {mazId, mode (0 overview, 1 volume, 2 intensity), exercise, reference, competitionWeeks}
+    // p: {mazId, mode (0 overview, 1 volume, 2 intensity a week), exercise,
+    //     complex (0 the exercise, 1..7, 15 = K1-5, 17 = K1-7), reference,
+    //     competitionWeeks, itp (the ITP instead of the Ist)}
     Q_INVOKABLE QVariantMap group(const QVariantMap &p) const;
     // p: {from (label), weeks, mode (0 training data, 1 competitions)}; athletes after the filter
     Q_INVOKABLE QVariantMap dataCheck(const QVariantMap &p) const;

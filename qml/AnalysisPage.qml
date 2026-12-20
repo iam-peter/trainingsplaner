@@ -254,16 +254,39 @@ Page {
                 RadioButton { id: gOverview; text: "Gesamtübersicht"; checked: true }
                 RadioButton { id: gVolume; text: "Umfangskennziffern" }
                 RadioButton { id: gIntensity; text: "Intensitätskennziffern" }
+                // The two weekly tables are of one exercise or one complex
                 RowLayout {
                     spacing: 8
-                    enabled: gIntensity.checked
-                    Label { text: "TÜ" }
-                    TextField { id: gExercise; implicitWidth: 44; text: "1"; validator: IntValidator { bottom: 1; top: 45 } }
-                    Label { text: Store.exerciseName(parseInt(gExercise.text) || 0); color: Styles.TokenInterface.semantics.text_muted }
+                    enabled: !gOverview.checked
+                    CheckBox { id: gComplexes; objectName: "groupComplexes"; text: "Komplexe" }
+                    ComboBox {
+                        id: gComplex
+                        objectName: "groupComplex"
+                        visible: gComplexes.checked
+                        model: ["K1", "K2", "K3", "K4", "K5", "K6", "K7", "K1-5", "K1-7"]
+                        readonly property int complex: [1, 2, 3, 4, 5, 6, 7, 15, 17][currentIndex]
+                        currentIndex: 8
+                    }
+                    Label { visible: !gComplexes.checked; text: "TÜ" }
+                    TextField { id: gExercise; visible: !gComplexes.checked; implicitWidth: 44; text: "1"; validator: IntValidator { bottom: 1; top: 45 } }
+                    Label {
+                        Layout.fillWidth: true
+                        visible: !gComplexes.checked
+                        elide: Text.ElideRight
+                        text: Store.exerciseName(parseInt(gExercise.text) || 0)
+                        color: Styles.TokenInterface.semantics.text_muted
+                    }
+                }
+                Label { text: "Bezug"; font.bold: true }
+                RowLayout {
+                    spacing: 8
+                    RadioButton { id: gIst; text: "Ist"; checked: true }
+                    RadioButton { id: gItp; objectName: "groupItp"; text: "ITP" }
                 }
                 RowLayout {
                     spacing: 8
-                    enabled: gIntensity.checked
+                    // For the weights: not in the weekly volume
+                    enabled: !gVolume.checked
                     RadioButton { id: gKg; text: "kg"; checked: true }
                     RadioButton { id: gZiel; text: "% MAZ-Ziel" }
                     RadioButton { id: gWk; text: "% MAZ-WK" }
@@ -278,6 +301,8 @@ Page {
                 request: gMaz.currentIndex >= 0 ? {
                     mazId: gMaz.currentValue, mode: gVolume.checked ? 1 : gIntensity.checked ? 2 : 0,
                     exercise: parseInt(gExercise.text) || 1,
+                    complex: gComplexes.checked ? gComplex.complex : 0,
+                    itp: gItp.checked,
                     reference: gZiel.checked ? "ziel" : gWk.checked ? "wk" : "kg",
                     competitionWeeks: gCompWeeks.checked
                 } : null
