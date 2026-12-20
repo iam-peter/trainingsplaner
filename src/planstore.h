@@ -74,6 +74,14 @@ public:
     Q_INVOKABLE bool copyPlan(const QString &fromOwner, const QString &fromMonday, const QString &toOwner,
                               const QString &toMonday, int weeks);
 
+    // The plan as a report to print (the old program's "Ansicht"): p is
+    // {owner, mazId ("" = the weeks below), from (Monday), weeks,
+    // exercises (as in the grid)}. A row per week with Tr.-Wo., Datum,
+    // Kal.-Wo., Bel. and WK, the targets of the exercises that have some,
+    // K1-7 and K1-5; then K1-7 and K1-5 a week in the MAZ's phases, and
+    // the note.
+    Q_INVOKABLE QVariantMap planReport(const QVariantMap &p) const;
+
     // The load chart: an athlete's weeks of a MAZ (mazId), or of weeks
     // from fromMonday, for one exercise. Per week: label, load (h/m/g),
     // the ITP's target and the Ist and the Plan of the exercise (mhg, bw),

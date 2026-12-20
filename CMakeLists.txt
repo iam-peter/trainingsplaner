@@ -121,6 +121,7 @@ qt_add_qml_module(tpqml
         qml/MazPane.qml
         qml/ItpGrid.qml
         qml/ScaleDialog.qml
+        qml/PlanViewDialog.qml
         qml/QuickRanges.qml
         qml/EventDialog.qml
         qml/PlanningPage.qml

@@ -10,6 +10,7 @@
 #include "report.h"
 #include "rtk.h"
 #include "tmk.h"
+#include "weekreport.h"
 #include "youth.h"
 
 #include <QSet>
@@ -492,6 +493,151 @@ QVariantMap Plan::loadCourse(const QString &athleteId, const QString &mazId, con
               {QStringLiteral("planned"), QVariantMap{{QStringLiteral("mhg"), pMhg}, {QStringLiteral("bw"), pBw}, {QStringLiteral("wh"), pWh}}},
               {QStringLiteral("report"), Report::toVariant(doc)}};
     return result;
+}
+
+QVariantMap Plan::planReport(const QVariantMap &p) const
+{
+    Report::Document doc;
+    const QString owner = p.value(QStringLiteral("owner")).toString();
+    const bool ro = Planning::isRoOwner(owner);
+    const Maz maz = Planning::maz(p.value(QStringLiteral("mazId")).toString());
+    const bool inMaz = maz.from.isValid();
+    const QDate from = inMaz ? maz.from : isoDate(p.value(QStringLiteral("from")).toString());
+    const int weeks = inMaz ? maz.weeks() : qBound(0, p.value(QStringLiteral("weeks")).toInt(), 260);
+    if (owner.isEmpty() || !from.isValid() || weeks <= 0)
+        return Report::toVariant(doc);
+    const QDate to = from.addDays(7 * (weeks - 1));
+    doc.title = QStringLiteral("%1 (%2 Wochen)")
+                    .arg(ro ? QStringLiteral("Rahmenorientierung") : QStringLiteral("Individueller Trainingsplan"))
+                    .arg(weeks);
+    const QString range = QStringLiteral("%1 bis %2").arg(label(from), label(to));
+    if (ro)
+        doc.heading(maz.name + QStringLiteral(", ") + range);
+    else
+        doc.heading(Database::athlete(owner).fullName() + (inMaz ? QStringLiteral(", ") + maz.name : QString())
+                    + QStringLiteral(", ") + range);
+    doc.note(WeekReport::createdText(QDate::currentDate()));
+
+    QMap<QPair<QDate, int>, WeekTarget> targets;
+    QSet<int> planned;
+    for (const WeekTarget &t : Planning::targets(owner, from, to)) {
+        targets.insert({t.monday, t.exercise}, t);
+        planned.insert(t.exercise);
+    }
+    QMap<QDate, WeekMeta> meta;
+    for (const WeekMeta &m : Planning::meta(owner, from, to))
+        meta.insert(m.monday, m);
+    // Only exercises with a target: an empty column says nothing on paper
+    QList<int> exercises;
+    QStringList names;
+    for (const QVariant &v : p.value(QStringLiteral("exercises")).toList()) {
+        const int e = v.toInt();
+        if (!planned.contains(e))
+            continue;
+        exercises.append(e);
+        if (e > 0)
+            names.append(QStringLiteral("%1 %2").arg(e).arg(Catalog::name(e)));
+    }
+    if (!names.isEmpty())
+        doc.note(QStringLiteral("TÜ: ") + names.join(QStringLiteral(", ")));
+    if (ro)
+        doc.note(QStringLiteral("MHG und BW in % der Zielleistung"));
+
+    QStringList head{QStringLiteral("Tr.-Wo."), QStringLiteral("Datum"), QStringLiteral("KW"), QStringLiteral("Bel."),
+                     QStringLiteral("LG/WK")};
+    for (int e : std::as_const(exercises)) {
+        if (e < 0) {
+            head.append(QStringLiteral("K%1 WH").arg(-e));
+            continue;
+        }
+        for (const char *what : {"WH", "MHG", "BW"})
+            head.append(QStringLiteral("%1 %2").arg(e).arg(QLatin1String(what)));
+    }
+    head << QStringLiteral("K1-7") << QStringLiteral("K1-5");
+    QList<Report::Cells> rows{Report::cells(head)};
+
+    // The sums of the complexes, as the grid has them
+    auto complexes = [&](const QDate &monday, int last) {
+        int sum = 0;
+        for (int k = 1; k <= last; ++k)
+            sum += targets.value({monday, -k}).wh;
+        return sum;
+    };
+    auto number = [](int v) { return v > 0 ? QString::number(v) : QString(); };
+    const QDate mainWeek = Planning::mainCompetitionWeek(maz, owner);
+    for (int i = 0; i < weeks; ++i) {
+        const QDate m = from.addDays(7 * i);
+        QStringList row{number(Planning::trainingWeek(maz, mainWeek, m)), m.toString(QStringLiteral("dd.MM.yyyy")),
+                        QString::number(m.weekNumber()), Planning::loadText(meta.value(m).load), meta.value(m).position};
+        for (int e : std::as_const(exercises)) {
+            const WeekTarget t = targets.value({m, e});
+            row.append(number(t.wh));
+            if (e < 0)
+                continue;
+            row.append(Steps::kgText(t.mhg));
+            // With its reps and sets where the plan has them: 100/2/3
+            QString bw = Steps::kgText(t.bw);
+            if (t.bw > 0 && t.bwReps > 0)
+                bw += QStringLiteral("/%1").arg(t.bwReps) + (t.bwSets > 1 ? QStringLiteral("/%1").arg(t.bwSets) : QString());
+            row.append(bw);
+        }
+        row << number(complexes(m, 7)) << number(complexes(m, 5));
+        Report::Cells cells = Report::cells(row);
+        cells[cells.size() - 2].bold = true;
+        rows.append(cells);
+    }
+    doc.table(rows);
+
+    // K1-7 and K1-5 a week in each phase, of the weeks with a value
+    struct Phase { QString name; QDate from; QDate to; };
+    QList<Phase> phases;
+    if (inMaz) {
+        // A phase not set belongs to the one before it
+        const QDate lap = maz.peakPhase, abp = maz.buildUp;
+        const QDate abpEnd = lap.isValid() ? lap.addDays(-7) : to;
+        const QDate glpEnd = abp.isValid() ? abp.addDays(-7) : abpEnd;
+        if (abp.isValid() || lap.isValid()) {
+            phases.append({QStringLiteral("GLP"), from, glpEnd});
+            if (abp.isValid())
+                phases.append({QStringLiteral("ABP"), abp, abpEnd});
+            if (lap.isValid())
+                phases.append({QStringLiteral("LAP"), lap, to});
+        }
+        phases.append({QStringLiteral("MAZ"), from, to});
+    } else {
+        phases.append({QStringLiteral("Zeitraum"), from, to});
+    }
+    QList<Report::Cells> phaseRows{Report::cells({QStringLiteral("WH je Woche"), QStringLiteral("Wo"),
+                                                  QStringLiteral("K1-7"), QStringLiteral("K1-5")})};
+    for (const Phase &phase : std::as_const(phases)) {
+        if (phase.to < phase.from)
+            continue;
+        auto mean = [&](int last) {
+            int sum = 0, n = 0;
+            for (QDate m = phase.from; m <= phase.to; m = m.addDays(7)) {
+                const int v = complexes(m, last);
+                sum += v;
+                n += v > 0 ? 1 : 0;
+            }
+            return n > 0 ? QString::number(qRound(double(sum) / n)) : QString();
+        };
+        phaseRows.append(Report::cells({phase.name, QString::number(phase.from.daysTo(phase.to) / 7 + 1), mean(7), mean(5)}));
+    }
+    if (phaseRows.size() > 1)
+        doc.table(phaseRows);
+    if (phases.size() > 1)
+        doc.note(QStringLiteral("GLP Grundlagenphase, ABP Aufbauphase, LAP Phase der Leistungsausprägung"));
+
+    QString note = ro ? maz.note : QString();
+    if (!ro && inMaz) {
+        for (const MazAthlete &a : Planning::mazAthletes(maz.id)) {
+            if (a.athleteId == owner)
+                note = a.note;
+        }
+    }
+    if (!note.trimmed().isEmpty())
+        doc.note(QStringLiteral("Bemerkung: ") + note.trimmed());
+    return Report::toVariant(doc);
 }
 
 QVariantMap Plan::intensityBand(int exercise) const

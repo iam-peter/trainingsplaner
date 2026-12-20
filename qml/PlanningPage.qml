@@ -275,6 +275,10 @@ Page {
                 RowLayout {
                     spacing: 8
                     ComboBox {
+                        // Gives way to the buttons in a small window
+                        Layout.fillWidth: true
+                        Layout.minimumWidth: 160
+                        Layout.maximumWidth: 340
                         implicitWidth: 340
                         model: Plan.exerciseSets.map(s => s.name)
                         currentIndex: page.setIndex
@@ -300,6 +304,14 @@ Page {
                         toolTip: "Gewählte Wochen und Werte um einen Faktor ändern, z. B. 90 % nach einer Krankheit"
                         enabled: page.owner !== "" && page.weeks > 0
                         onClicked: scaleDialog.open()
+                    }
+                    IconButton {
+                        objectName: "planViewButton"
+                        iconName: "printer"
+                        text: "Ansicht"
+                        toolTip: "Den Plan als Tabelle ansehen, drucken oder als PDF speichern (Strg+P)"
+                        enabled: page.owner !== "" && page.weeks > 0
+                        onClicked: planView.show()
                     }
                     IconButton {
                         visible: !page.roMode
@@ -486,6 +498,22 @@ Page {
         exercises: page.exercises
         setName: Plan.exerciseSets[page.setIndex].name
         percent: page.roMode
+    }
+
+    // The plan shown as a table to print
+    PlanViewDialog {
+        id: planView
+        objectName: "planViewDialog"
+        owner: page.owner
+        mazId: page.mazId
+        fromMonday: page.fromMonday
+        weeks: page.weeks
+        exercises: page.exercises
+    }
+    Shortcut {
+        sequences: [StandardKey.Print]
+        enabled: page.visible && page.planShown && DialogStack.open === 0 && page.owner !== "" && page.weeks > 0
+        onActivated: planView.show()
     }
 
     // The ITP against the weeks done: the load chart
