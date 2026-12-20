@@ -293,6 +293,12 @@ Page {
 
     // False, with the reason in noteError, when a note cannot be stored
     function saveNote() {
+        // Not of an athlete who was deleted meanwhile
+        const known = id => Store.athletes.some(a => a.id === id)
+        if (noteDirty && noteOwner !== null && !known(noteOwner.athleteId))
+            noteDirty = false
+        if (unsavedNotes.length > 0)
+            unsavedNotes = unsavedNotes.filter(n => known(n.athleteId))
         if (noteOwner !== null && noteDirty) {
             const owner = noteOwner
             unsavedNotes = unsavedNotes.filter(n => !isNoteOf(n, owner.athleteId, owner.monday, owner.variant))
@@ -300,8 +306,10 @@ Page {
                                                   note: noteField.text, injured: injuredBox.checked }])
             noteDirty = false
         }
-        if (unsavedNotes.length === 0)
+        if (unsavedNotes.length === 0) {
+            noteError = ""
             return true
+        }
         unsavedNotes = unsavedNotes.filter(n => !Store.saveWeekNote(n.athleteId, n.monday, n.variant, n.note, n.injured))
         noteError = unsavedNotes.length === 0 ? "" : "Bemerkung zur Woche "
                     + unsavedNotes.map(n => Store.weekLabel(n.monday)).join(", ") + ": " + Store.saveError()
@@ -607,9 +615,6 @@ Page {
                 page.stale = true
         }
         function onAthletesChanged() {
-            page.unsavedNotes = page.unsavedNotes.filter(n => Store.athletes.some(a => a.id === n.athleteId))
-            if (page.unsavedNotes.length === 0)
-                page.noteError = ""
             if (page.athleteId !== "" && !Store.athletes.some(a => a.id === page.athleteId)) {
                 page.noteOwner = null
                 if (page.choosesAthlete)

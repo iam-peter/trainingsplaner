@@ -22,6 +22,13 @@ Item {
         readonly property string athlete: "test_paula"
         readonly property string monday: "2026-11-16"
 
+        function initTestCase() {
+            compare(Store.saveAthlete({ lastName: "Test", firstName: "Paula", sex: 1 }), athlete)
+        }
+        function cleanupTestCase() {
+            Store.removeAthlete(athlete)
+        }
+
         function init() {
             Store.sessionsPerDay = 2
             Store.saveSession(athlete, monday, "P", { day: 1, number: 2, note: "alt", entries: [
@@ -99,6 +106,32 @@ Item {
             verify(editor.save())
             const s = Store.session(athlete, monday, "P", 2, 2)
             compare(s.entries.filter(e => e.exercise === 8).length, 1)
+        }
+
+        // An athlete deleted while the panel holds edits of theirs: neither
+        // the session nor the note comes back without the athlete
+        function test_athleteDeleted() {
+            for (const exercise of [false, true]) {
+                const id = Store.saveAthlete({ lastName: "Waise", firstName: "Wanda", sex: 1 })
+                Store.saveSession(id, monday, "P", { day: 1, number: 2, note: "alt", entries: [
+                    { kind: 0, exercise: 8, steps: [{ kg: 12, reps: 3, sets: 3 }] }] })
+                page.athleteId = id
+                page.monday = monday
+                if (exercise) {
+                    page.openExercise(8)
+                    findChild(page, "exerciseEditor").markChanged()
+                } else {
+                    page.openSession(1, 2)
+                    editNote("neu")
+                }
+                findChild(page, "weekNote").text = "Notiz"
+                page.noteDirty = true
+                Store.removeAthlete(id)
+                page.athleteId = athlete
+                verify(page.closePanel())
+                compare(Store.sessionCount(id), 0)
+                compare(Store.week(id, monday, "P").note, "")
+            }
         }
     }
 }

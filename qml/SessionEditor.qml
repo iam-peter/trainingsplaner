@@ -132,6 +132,13 @@ FocusScope {
         if (!opened)
             return true
         saveFailed = false
+        // The athlete was deleted, and with them what the panel holds: saved
+        // now, it would be left behind without an athlete
+        if (dirty && !Store.athletes.some(a => a.id === athleteId)) {
+            error = ""
+            dirty = false
+            return true
+        }
         // An impossible time is shown, not dropped
         if (!fromBox.valid || !toBox.valid) {
             error = "„" + (fromBox.valid ? toBox.text : fromBox.text) + "“ ist keine Uhrzeit."

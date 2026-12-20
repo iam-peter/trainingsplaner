@@ -183,6 +183,13 @@ FocusScope {
         if (!opened)
             return true
         saveFailed = false
+        // The athlete was deleted, and with them what the panel holds: saved
+        // now, it would be left behind without an athlete
+        if (dirty && !Store.athletes.some(a => a.id === athleteId)) {
+            error = ""
+            dirty = false
+            return true
+        }
         // A line still being typed as "70/3/2 80/2/2" counts as it stands
         for (let i = 0; i < rowRepeater.count; ++i) {
             const item = rowRepeater.itemAt(i)
