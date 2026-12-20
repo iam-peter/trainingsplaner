@@ -69,6 +69,7 @@ private slots:
     void printWithAllOptions();
     void exportRoundTrip();
     void printLongSteps();
+    void importLargeFile();
     void importKeepsDeletions();
     void exportOtherScripts();
     void lineNotes();
@@ -1546,6 +1547,37 @@ void TestCore::printLongSteps()
         QVERIFY(lines.size() >= 2);
         QVERIFY(after > lowest); // the next line starts below them
     }
+}
+
+// The time to read a file grows with its size, not with its square, and
+// an error still names its line
+void TestCore::importLargeFile()
+{
+    const auto text = [](int rows) {
+        QString t;
+        for (int i = 0; i < rows; ++i)
+            t += QStringLiteral("DELETE FROM sp WHERE spid=\"a%1\" AND korrektur<\"2020-01-01 00:00:00\"\r\n"
+                                "INSERT IGNORE INTO sp VALUES (\"a%1\",\"N\",\"2020-01-01 00:00:00\",NOW(),\"u\",\"Name\","
+                                "\"Vor\\nname\",\"1\",NULL,\"\",NULL)\r\n").arg(i);
+        return t + QStringLiteral("INSERT IGNORE INTO sp VALUES (\"offen\r\n");
+    };
+    const auto time = [&](int rows) {
+        const QString t = text(rows);
+        QStringList errors;
+        QElapsedTimer timer;
+        timer.start();
+        const qsizetype n = BakImport::parse(t, nullptr, &errors).size();
+        const qint64 ns = timer.nsecsElapsed();
+        return std::tuple(n, errors, ns);
+    };
+    const auto [few, fewErrors, fewTime] = time(1500);
+    const auto [many, manyErrors, manyTime] = time(12000);
+    QCOMPARE(few, 1500);
+    QCOMPARE(many, 12000);
+    QCOMPARE(manyErrors.size(), 1);
+    QVERIFY2(manyErrors[0].startsWith(QStringLiteral("Zeile 24001:")), qPrintable(manyErrors[0]));
+    // Eight times the rows: eight times as long, not 64
+    QVERIFY2(manyTime < 30 * fewTime, qPrintable(QStringLiteral("%1 ms, %2 ms").arg(fewTime / 1000000).arg(manyTime / 1000000)));
 }
 
 // What was deleted here stays deleted when an older export comes in; a

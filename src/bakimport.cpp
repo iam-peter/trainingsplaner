@@ -163,12 +163,23 @@ public:
         }
     }
 
-    int line() const { return int(m_text.left(m_pos).count(QLatin1Char('\n'))) + 1; }
+    // Counted on from the last call: from the start each time, a file took
+    // four times as long for twice the rows
+    int line()
+    {
+        for (; m_counted < qMin(m_pos, m_text.size()); ++m_counted) {
+            if (m_text.at(m_counted) == QLatin1Char('\n'))
+                ++m_line;
+        }
+        return m_line;
+    }
 
 private:
     const QString &m_text;
     const bool m_unicodeEscapes;
     qsizetype m_pos = 0;
+    qsizetype m_counted = 0; // up to here m_line is right
+    int m_line = 1;
 };
 
 bool execQuery(QSqlQuery &q, QStringList *errors)
