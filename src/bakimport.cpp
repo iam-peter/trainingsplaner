@@ -5,6 +5,7 @@
 #include "tables.h"
 
 #include <QFile>
+#include <QRegularExpression>
 #include <QHash>
 #include <QSet>
 #include <QSqlDatabase>
@@ -327,6 +328,20 @@ bool isDeleted(const QVariantMap &v)
     return v.value(QStringLiteral("del")).toString() == QLatin1String("Y");
 }
 
+// The decimals of the kinds the coach added, as the file states them
+QHash<QString, int> decimalsIn(const QString &text)
+{
+    QHash<QString, int> map;
+    static const QRegularExpression mark(QLatin1Char('"') + Tables::decimalsMark() + QStringLiteral(" ([0-3]) ([^\"\\\\]+)\""));
+    if (!text.contains(Tables::fileMark()))
+        return map;
+    for (auto it = mark.globalMatch(text); it.hasNext();) {
+        const QRegularExpressionMatch m = it.next();
+        map.insert(m.captured(2), m.captured(1).toInt());
+    }
+    return map;
+}
+
 // From the old program's form to this one's:
 //  - a framework plan's rows carry the macrocycle's plain id, here '#' + id
 //  - ueb 101-107 are the complexes K1-K7, here -1..-7; 115 and 117 their
@@ -336,7 +351,8 @@ bool isDeleted(const QVariantMap &v)
 //  - weights and the numbers of athlete_info are whole tenths or hundredths
 // Files this program wrote before layout 3 (no mark) mix both: the rows
 // saved here (user "local") are as stored, those once imported as they came.
-QList<Incoming> convert(const QList<Row> &rows, bool marked, Result &r)
+QList<Incoming> convert(const QList<Row> &rows, bool marked, const QHash<QString, int> &fileDecimals,
+                        Result &r)
 {
     QList<Incoming> list;
     QSet<QString> athletes = idsOf("athletes"), mazs = idsOf("macrocycles");
@@ -417,7 +433,8 @@ QList<Incoming> convert(const QList<Row> &rows, bool marked, Result &r)
             }
         }
         if (name == QLatin1String("athlete_info") && in.scaled && in.v.value(QStringLiteral("info_zahl")).isValid()) {
-            const int decimals = Tables::infoDecimals(in.v.value(QStringLiteral("art")).toString());
+            const QString kind = in.v.value(QStringLiteral("art")).toString();
+            const int decimals = fileDecimals.contains(kind) ? fileDecimals.value(kind) : Tables::infoDecimals(kind);
             if (decimals > 0)
                 in.v.insert(QStringLiteral("info_zahl"),
                             in.v.value(QStringLiteral("info_zahl")).toDouble() / std::pow(10.0, decimals));
@@ -460,7 +477,7 @@ Result importText(const QString &text, bool ignoreTimestamps)
 
     QSqlDatabase d = QSqlDatabase::database();
     d.transaction();
-    QList<Incoming> rows = convert(parsed, text.contains(Tables::fileMark()), r);
+    QList<Incoming> rows = convert(parsed, text.contains(Tables::fileMark()), decimalsIn(text), r);
     // Athletes and MAZ first: whether their rows come in depends on them
     std::stable_partition(rows.begin(), rows.end(), [](const Incoming &row) {
         return row.spec->name == QLatin1String("athletes") || row.spec->name == QLatin1String("macrocycles");

@@ -266,6 +266,8 @@ program shows it as `uXXXX`.
 
 The decimals of `spinfo` are those the old program came with; whoever
 changed them there has to set those numbers right after the import.
+A value finer than that keeps its decimals in the file (`172.5`), and this
+program's files name the decimals of added categories (`#dezimalen 1 LAK`).
 
 ## Data protection
 

@@ -201,13 +201,30 @@ const QList<TableSpec> &all()
     return specs;
 }
 
-int infoDecimals(const QString &kind)
+// The old program's categories, as it came with them
+static const QMap<QString, int> &oldInfoKinds()
 {
-    // The old program's categories, as it came with them
     static const QMap<QString, int> known = {
         {QStringLiteral("KG"), 2},  {QStringLiteral("KF"), 1},  {QStringLiteral("KH"), 0},  {QStringLiteral("CRE"), 0},
         {QStringLiteral("GPL"), 0}, {QStringLiteral("PPL"), 0}, {QStringLiteral("RPL"), 0}, {QStringLiteral("EPL"), 0},
         {QStringLiteral("PP"), 0},  {QStringLiteral("OM3"), 0}, {QStringLiteral("CHA"), 0}};
+    return known;
+}
+
+bool isOldInfoKind(const QString &kind)
+{
+    return oldInfoKinds().contains(kind);
+}
+
+const QString &decimalsMark()
+{
+    static const QString mark = QStringLiteral("#dezimalen");
+    return mark;
+}
+
+int infoDecimals(const QString &kind)
+{
+    const QMap<QString, int> &known = oldInfoKinds();
     if (const auto it = known.constFind(kind); it != known.cend())
         return *it;
     // One the coach added: the same decimals as set here

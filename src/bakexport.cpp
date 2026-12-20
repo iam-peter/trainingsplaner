@@ -143,8 +143,11 @@ QVariantMap toFileRow(const TableSpec &t, const QVariantMap &row)
     } else if (t.name == QLatin1String("athlete_info")) {
         const QVariant number = v.value(QStringLiteral("info_zahl"));
         if (number.isValid() && !number.isNull())
+            // A value finer than the files' whole numbers keeps its
+            // decimals (172.5 cm): the old program rounds it, this one not
             v.insert(QStringLiteral("info_zahl"),
-                     qRound64(number.toDouble() * std::pow(10.0, Tables::infoDecimals(v.value(QStringLiteral("art")).toString()))));
+                     std::round(number.toDouble() * 1000 * std::pow(10.0, Tables::infoDecimals(v.value(QStringLiteral("art")).toString())))
+                         / 1000);
     } else if (t.name == QLatin1String("planned_steps")) {
         // te_ueb rows with spi "S": pos is the exercise
         v.insert(QStringLiteral("spi"), QStringLiteral("S"));
@@ -339,6 +342,14 @@ QString exportText(const Filter &filter, Result *result)
             appendTotals(lines, it.key()[0], it.key()[1], it.value());
     }
     // Last, so the pairs of statements before it stay in step
+    QSqlQuery kinds(QStringLiteral("SELECT DISTINCT kind FROM athlete_info WHERE number IS NOT NULL"));
+    while (!lines.isEmpty() && kinds.next()) {
+        const QString kind = kinds.value(0).toString();
+        if (!Tables::isOldInfoKind(kind))
+            lines.append(QStringLiteral("DELETE FROM sp WHERE spid=%1 AND korrektur<\"1970-01-01 00:00:00\"")
+                             .arg(quote(QStringLiteral("%1 %2 %3").arg(Tables::decimalsMark())
+                                            .arg(Tables::infoDecimals(kind)).arg(kind))));
+    }
     if (!lines.isEmpty())
         lines.append(QStringLiteral("DELETE FROM sp WHERE spid=%1 AND korrektur<\"1970-01-01 00:00:00\"")
                          .arg(quote(Tables::fileMark())));

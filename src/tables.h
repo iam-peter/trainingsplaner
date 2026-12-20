@@ -48,6 +48,11 @@ const TableSpec *findFile(const QString &fileName); // by the files' name
 // athlete_info: how many decimals of a kind's number the files hold in
 // their whole numbers (KG 8350 for 83.5 kg)
 int infoDecimals(const QString &kind);
+// Whether the kind came with the old program, so every file holds it alike
+bool isOldInfoKind(const QString &kind);
+// Before a kind the coach added in a statement that deletes nothing, with
+// its decimals: another computer may have it with others, or not at all
+const QString &decimalsMark();
 // In every file this program writes since layout 3, in a statement that
 // deletes nothing: its rows are in the old program's form throughout
 const QString &fileMark();

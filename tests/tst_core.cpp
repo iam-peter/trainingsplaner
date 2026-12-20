@@ -70,6 +70,7 @@ private slots:
     void exportRoundTrip();
     void printLongSteps();
     void importLargeFile();
+    void infoDecimals();
     void exportRestored();
     void importNothingOfDeleted();
     void importKeepsDeletions();
@@ -1580,6 +1581,46 @@ void TestCore::importLargeFile()
     QVERIFY2(manyErrors[0].startsWith(QStringLiteral("Zeile 24001:")), qPrintable(manyErrors[0]));
     // Eight times the rows: eight times as long, not 64
     QVERIFY2(manyTime < 30 * fewTime, qPrintable(QStringLiteral("%1 ms, %2 ms").arg(fewTime / 1000000).arg(manyTime / 1000000)));
+}
+
+// Zusatzinfo keeps its values on the way to a computer with other
+// decimals in its settings, or without the category
+void TestCore::infoDecimals()
+{
+    const QString first = Database::path();
+    const QVariant settings = QSettings().value(QStringLiteral("info/categories"));
+    QSettings().setValue(QStringLiteral("info/categories"),
+                         QVariantList{QVariantMap{{QStringLiteral("code"), QStringLiteral("LAK")}, {QStringLiteral("decimals"), 1}}});
+    Database::close();
+    QVERIFY(Database::open(m_dir.filePath(QStringLiteral("info1.sqlite"))));
+    Athlete a;
+    a.lastName = QStringLiteral("Info");
+    a.firstName = QStringLiteral("Ina");
+    const QString id = Database::saveAthlete(a);
+    const QMap<QString, double> values{{QStringLiteral("KG"), 72.55}, {QStringLiteral("KH"), 172.5},
+                                       {QStringLiteral("KF"), 12.25}, {QStringLiteral("LAK"), 4.5}};
+    for (auto it = values.cbegin(); it != values.cend(); ++it) {
+        Database::InfoRecord r;
+        r.athleteId = id;
+        r.art = it.key();
+        r.from = QDate(2026, 3, 2);
+        r.hasNumber = true;
+        r.number = it.value();
+        QVERIFY(Database::saveInfoRecord(r));
+    }
+    const QString text = BakExport::exportText({BakExport::Filter::All, {}, {}, {}, {}});
+    QVERIFY(text.contains(QStringLiteral("\"7255\""))); // as the old program has it
+
+    QSettings().remove(QStringLiteral("info/categories"));
+    Database::close();
+    QVERIFY(Database::open(m_dir.filePath(QStringLiteral("info2.sqlite"))));
+    const BakImport::Result r = BakImport::importText(BakImport::decode(BakExport::encode(text)));
+    QVERIFY2(r.ok && r.errors.isEmpty(), qPrintable(r.summary()));
+    for (auto it = values.cbegin(); it != values.cend(); ++it)
+        QCOMPARE(Database::infoRecords(id, it.key()).value(0).number, it.value());
+    QSettings().setValue(QStringLiteral("info/categories"), settings);
+    Database::close();
+    QVERIFY(Database::open(first));
 }
 
 // A session deleted and then brought back from an older file is there: the
