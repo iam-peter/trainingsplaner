@@ -70,7 +70,13 @@ jobs:
           tag="v$VERSION"
           commit=$(cat nightly-sha)
           echo "Promoting nightly at $commit to $tag"
+          # 1.2.0-rc.1: not the latest release, which the program offers as
+          # an update and the website as the download
+          kind=()
+          if [[ "$VERSION" == *-* ]]; then
+            kind=(--prerelease)
+          fi
           gh release create "$tag" artifacts/* --repo "$GH_REPO" \
             --target "$commit" \
-            --title "Trainingsplaner $VERSION" \
+            --title "Trainingsplaner $VERSION" "${kind[@]}" \
             --generate-notes
