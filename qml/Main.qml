@@ -341,6 +341,8 @@ ApplicationWindow {
         id: missingDialog
         objectName: "missingProjectDialog"
         title: "Projekt nicht gefunden"
+        // Esc would choose "Hier weiterarbeiten", which forgets the project
+        closePolicy: Popup.NoAutoClose
         standardButtons: Dialog.Yes | Dialog.No
         Component.onCompleted: {
             standardButton(Dialog.Yes).text = "Erneut versuchen"

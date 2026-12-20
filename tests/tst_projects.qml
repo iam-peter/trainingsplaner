@@ -155,6 +155,11 @@ Item {
             compare(testDatabase.lastProject(), folder + "/nie.trainingsplaner")
             dialog.open()
             tryCompare(dialog, "opened", true)
+            // Only by its button, not by Esc
+            keyClick(Qt.Key_Escape)
+            wait(50)
+            verify(dialog.opened)
+            compare(testDatabase.lastProject(), folder + "/nie.trainingsplaner")
             dialog.reject()
             compare(testDatabase.lastProject(), usual)
         }
