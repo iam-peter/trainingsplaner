@@ -203,6 +203,38 @@ Item {
                 Plan.undo(max)
         }
 
+        // Another MAZ or athlete changes the plan, its start and its length
+        // one after the other: the text that went is still named
+        function test_stepsLostWithThePlan() {
+            const maz = (name, from, to) => {
+                const id = Plan.saveMaz({ name: name, shortName: name, sex: 0, from: from, to: to }).id
+                Plan.saveMazAthlete({ mazId: id, athleteId: max, targetSnatch: 100, targetCleanJerk: 120 })
+                return id
+            }
+            const a = maz("Kurz", "10/2035", "12/2035"), b = maz("Lang", "20/2035", "29/2035")
+            page.showTab("laststufen")
+            page.chooseMaz(a)
+            const field = i => findChild(findChild(page, "stepsList"), "steps" + i)
+            const error = findChild(page, "stepsError")
+            for (const change of [() => page.chooseMaz(b), () => page.athleteId = eva]) {
+                tryVerify(() => field(1) !== null)
+                mouseClick(field(1))
+                keyClick("x")
+                keyClick(Qt.Key_Tab)
+                verify(field(1).error)
+                change()
+                verify(error.text.endsWith("): x"), error.text)
+                wait(0)
+                verify(error.text.endsWith("): x"), error.text)
+            }
+            // The next change has nothing to tell
+            page.athleteId = max
+            compare(error.text, "")
+            page.chooseMaz("")
+            Plan.removeMaz(a)
+            Plan.removeMaz(b)
+        }
+
         // A MAZ made longer: its plans show the new weeks at once
         function test_mazChanges() {
             const m = { name: "Wächst", shortName: "W", sex: 0, from: "10/2033", to: "12/2033" }

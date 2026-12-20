@@ -466,6 +466,7 @@ Page {
     ListModel { id: stepModel }
     property string stepsShown
     property int stepsOf: 0 // the rows' exercise
+    property bool stepsChanging: false
     function reloadSteps() {
         const exercise = parseInt(stepsExercise.text) || 0
         const rows = owner !== "" && weeks > 0 ? Plan.plannedSteps(owner, exercise, fromMonday, weeks) : []
@@ -473,7 +474,15 @@ Page {
         if (shown !== stepsShown) {
             const lost = firstDraft()
             const row = lost >= 0 ? stepModel.get(lost) : null
-            stepsError.text = row ? "Nicht übernommen (Übung " + stepsOf + ", " + row.label + "): " + row.draft : ""
+            // Another MAZ or athlete gets here several times at once (its
+            // plan, first week and number of weeks): the first time finds
+            // the text, the others must not take the message back
+            if (row)
+                stepsError.text = "Nicht übernommen (Übung " + stepsOf + ", " + row.label + "): " + row.draft
+            else if (!stepsChanging)
+                stepsError.text = ""
+            stepsChanging = true
+            Qt.callLater(() => { stepsChanging = false })
             stepModel.clear()
             stepsShown = shown
             stepsOf = exercise
