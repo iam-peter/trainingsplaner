@@ -308,7 +308,13 @@ bool ItpModel::writeWeek(int row, int *changed)
     db.transaction();
     for (int c = 0; c < m_columns.size(); ++c) {
         const QString p = proposal(row, c);
-        if (p.isEmpty() || p == data(index(row, c), Qt::DisplayRole).toString())
+        if (p.isEmpty())
+            continue;
+        // The BW comes with its reps and sets, which the cell does not show
+        const std::pair<QDate, int> key{m_from.addDays(7 * row), exerciseOf(c)};
+        const WeekTarget ro = m_ro.value({key.first, key.second}), own = m_targets.value({key.first, key.second});
+        const bool sameCounts = kindOf(c) != Bw || (ro.bwReps == own.bwReps && ro.bwSets == own.bwSets);
+        if (sameCounts && p == data(index(row, c), Qt::DisplayRole).toString())
             continue;
         if (!writeProposal(row, c, p)) {
             db.rollback();

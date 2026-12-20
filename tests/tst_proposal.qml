@@ -115,6 +115,18 @@ Item {
             compare(model().takeWeek(1), 4)
             compare([display(1, 1), display(1, 2), display(1, 3), display(1, 6)], ["52,5", "57,5", "90", "h"])
             compare(model().takeWeek(1), 0)
+            // The RO's BW already typed, without its reps and sets: those
+            // are taken too
+            const week4 = Store.addWeeks(monday, 3)
+            const repsSets = () => Plan.itpForWeek(athlete, week4, 1).repsSets
+            verify(model().setData(model().index(3, 2), proposal(3, 2), Qt.UserRole + 1))
+            compare(repsSets(), "")
+            verify(model().takeWeek(3) > 0)
+            compare(repsSets(), Plan.itpForWeek(Plan.roOwner(mazId), week4, 1).repsSets)
+            verify(repsSets() !== "")
+            Plan.undo(athlete)
+            Plan.undo(athlete)
+            model().reload() // the page does it
             // Week 3 untouched
             compare(display(2, 1), "")
         }
