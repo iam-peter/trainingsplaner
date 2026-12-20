@@ -69,6 +69,7 @@ private slots:
     void printWithAllOptions();
     void exportRoundTrip();
     void printLongSteps();
+    void printOnlyAmkt();
     void printHeaderApart();
     void printLongSessionNote();
     void printSummaryFits();
@@ -1645,6 +1646,35 @@ void TestCore::printHeaderApart()
                 QVERIFY2(!top[i].rect.intersects(top[j].rect), qPrintable(top[i].text + QLatin1Char('|') + top[j].text));
         }
     }
+}
+
+// A week with general strength only has its sum printed too
+void TestCore::printOnlyAmkt()
+{
+    Week w;
+    w.monday = QDate(2026, 11, 9);
+    Session s;
+    s.day = 1;
+    s.number = 1;
+    Entry e;
+    for (const Exercise &x : Catalog::all()) {
+        if (x.group == 8)
+            e.exercise = x.id;
+    }
+    QVERIFY(e.exercise > 0);
+    e.steps = {{20, 10, 3, 0}};
+    s.entries = {e};
+    w.sessions = {s};
+    WeekReport::Options o;
+    o.figures = true;
+    QBuffer buffer;
+    TextPage page(&buffer);
+    WeekReport::render(&page, w, {}, o);
+    QStringList texts;
+    for (const DrawnText &t : std::as_const(page.engine.texts))
+        texts.append(t.text);
+    QVERIFY2(texts.join(QLatin1Char(' ')).contains(QLatin1String("AMKT: 30Wh")), qPrintable(texts.join(QLatin1Char('|'))));
+    QVERIFY(texts.filter(QStringLiteral("K1-7")).isEmpty());
 }
 
 // The time to read a file grows with its size, not with its square, and

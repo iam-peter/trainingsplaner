@@ -310,7 +310,9 @@ QFont fitted(QFont f, const QStringList &texts, double width, QPaintDevice *devi
 void drawSummary(Page &pg, const Options &o, const Week &week)
 {
     const WeekSummary sum = week.summary();
-    if (sum.groups1to7.isEmpty())
+    const int amkt = WeekReport::amktReps(week);
+    const bool complexes = !sum.groups1to7.isEmpty();
+    if (!complexes && amkt == 0)
         return;
     QPainter *p = pg.painter();
     const double W = pg.width();
@@ -355,15 +357,15 @@ void drawSummary(Page &pg, const Options &o, const Week &week)
     const double topH = pg.mm(6.5 * scale);
     const double headH = pg.mm(5.5 * scale);
     const double bodyH = qMax(1, maxLines) * lineH + pg.mm(1.5);
-    pg.ensure(topH + headH + bodyH + pg.mm(2));
+    pg.ensure(topH + (complexes ? headH + bodyH : 0) + pg.mm(2));
 
     p->setPen(QPen(Qt::black, pg.mm(0.25)));
     double top = pg.y;
     // K1-7 and K1-5, and the general strength exercises' reps when there
     // are any (AMKT, groups 8 and 9)
-    const int amkt = WeekReport::amktReps(week);
-    QStringList cells{QStringLiteral("K1-7: ") + sum.groups1to7.summary(),
-                      QStringLiteral("K1-5: ") + sum.groups1to5.summary()};
+    QStringList cells;
+    if (complexes)
+        cells = {QStringLiteral("K1-7: ") + sum.groups1to7.summary(), QStringLiteral("K1-5: ") + sum.groups1to5.summary()};
     if (amkt > 0)
         cells.append(QStringLiteral("AMKT: %1Wh").arg(amkt));
     const double cellW = W / cells.size();
@@ -376,6 +378,10 @@ void drawSummary(Page &pg, const Options &o, const Week &week)
                     cells[i]);
     }
     top += topH;
+    if (!complexes) {
+        pg.y = top + pg.mm(4);
+        return;
+    }
 
     p->drawRect(QRectF(0, top, W, headH));
     p->drawRect(QRectF(0, top + headH, W, bodyH));
