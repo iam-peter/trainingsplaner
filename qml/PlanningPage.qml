@@ -373,7 +373,7 @@ Page {
                         color: Styles.TokenInterface.semantics.text_muted
                     }
                 }
-                Label { id: stepsError; color: Styles.TokenInterface.semantics.danger_default; visible: text !== "" }
+                Label { id: stepsError; objectName: "stepsError"; color: Styles.TokenInterface.semantics.danger_default; visible: text !== "" }
                 ListView {
                     boundsBehavior: Flickable.StopAtBounds
                     Layout.fillWidth: true
@@ -381,20 +381,32 @@ Page {
                     clip: true
                     // The form spacing between the rows of fields
                     spacing: 8
-                    model: page.stepRows
+                    id: stepsList
+                    objectName: "stepsList"
+                    model: stepModel
                     ScrollBar.vertical: AppScrollBar {}
                     delegate: RowLayout {
-                        required property var modelData
+                        id: stepRow
+                        required property int index
+                        required property string label
+                        required property string monday
+                        required property string stored
+                        required property string figures
+                        required property string draft
+                        function commit() { return stepsField.commit() }
                         width: ListView.view.width - (ListView.view.ScrollBar.vertical?.room ?? 0)
                         spacing: 8
-                        Label { text: modelData.label; Layout.preferredWidth: 80 }
+                        Label { text: stepRow.label; Layout.preferredWidth: 80 }
                         TextField {
+                            id: stepsField
+                            objectName: "steps" + stepRow.index
                             Layout.fillWidth: true
-                            text: modelData.text
+                            text: stepRow.draft !== "" ? stepRow.draft : stepRow.stored
+                            error: stepRow.draft !== ""
                             font.family: "JetBrains Mono"
                             // While something is typed, Ctrl+Z is the field's own
                             Keys.onPressed: (event) => {
-                                if (text !== modelData.text)
+                                if (text !== stepRow.stored)
                                     return
                                 if (event.matches(StandardKey.Undo)) {
                                     event.accepted = true
@@ -405,16 +417,26 @@ Page {
                                     page.redo()
                                 }
                             }
-                            onEditingFinished: {
-                                if (text === modelData.text)
-                                    return
-                                stepsError.text = Plan.setPlannedSteps(page.owner, parseInt(stepsExercise.text) || 0,
-                                                                       modelData.monday, text)
+                            onEditingFinished: commit()
+                            // False when the text could not be stored; the
+                            // model keeps it then, also scrolled out of view
+                            function commit() {
+                                if (text === stepRow.stored && stepRow.draft === "")
+                                    return true
+                                const typed = text
+                                const problem = typed === stepRow.stored ? ""
+                                                : Plan.setPlannedSteps(page.owner, page.stepsOf, stepRow.monday, typed)
+                                stepModel.setProperty(stepRow.index, "draft", problem !== "" ? typed : "")
+                                if (problem === "")
+                                    text = Qt.binding(() => stepRow.draft !== "" ? stepRow.draft : stepRow.stored)
+                                stepsError.text = problem !== "" ? stepRow.label + ": " + problem
+                                                  : page.firstDraft() >= 0 ? stepsError.text : ""
+                                return problem === ""
                             }
                         }
                         Label {
                             Layout.preferredWidth: 220
-                            text: modelData.wh > 0 ? "WH " + modelData.wh + "   MHG " + modelData.mhg + "   BW " + modelData.bwText : ""
+                            text: stepRow.figures
                             color: Styles.TokenInterface.semantics.text_muted
                         }
                     }
@@ -423,10 +445,39 @@ Page {
         }
     }
 
-    property var stepRows: []
+    // The weeks' steps. Other weeks, another plan or exercise make new rows;
+    // a change of the same ones is written into them, so the field in use
+    // keeps the focus and one that cannot be read keeps its text (draft)
+    ListModel { id: stepModel }
+    property string stepsShown
+    property int stepsOf: 0 // the rows' exercise
     function reloadSteps() {
-        stepRows = owner !== "" && weeks > 0
-                   ? Plan.plannedSteps(owner, parseInt(stepsExercise.text) || 0, fromMonday, weeks) : []
+        const exercise = parseInt(stepsExercise.text) || 0
+        const rows = owner !== "" && weeks > 0 ? Plan.plannedSteps(owner, exercise, fromMonday, weeks) : []
+        const shown = [owner, exercise, fromMonday, weeks].join("|")
+        if (shown !== stepsShown) {
+            const lost = firstDraft()
+            const row = lost >= 0 ? stepModel.get(lost) : null
+            stepsError.text = row ? "Nicht übernommen (Übung " + stepsOf + ", " + row.label + "): " + row.draft : ""
+            stepModel.clear()
+            stepsShown = shown
+            stepsOf = exercise
+        }
+        rows.forEach((r, i) => {
+            const row = { label: r.label, monday: r.monday, stored: r.text,
+                          figures: r.wh > 0 ? "WH " + r.wh + "   MHG " + r.mhg + "   BW " + r.bwText : "" }
+            if (i < stepModel.count)
+                stepModel.set(i, row)
+            else
+                stepModel.append(Object.assign({ draft: "" }, row))
+        })
+    }
+    // The first row whose text could not be stored, -1 without one
+    function firstDraft() {
+        for (let i = 0; i < stepModel.count; ++i)
+            if (stepModel.get(i).draft !== "")
+                return i
+        return -1
     }
     onOwnerChanged: reloadSteps()
     onFromMondayChanged: reloadSteps()

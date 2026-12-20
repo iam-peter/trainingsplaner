@@ -146,5 +146,50 @@ Item {
             compare(editor(1, 0).text, "")
             Plan.undo(max)
         }
+
+        // Laststufen: Tab goes on to the next week, and a text that cannot
+        // be read stays until it is put right
+        function test_stepsTypedOnAndOn() {
+            page.showTab("laststufen")
+            const list = findChild(page, "stepsList")
+            const field = i => findChild(list, "steps" + i)
+            const type = text => { for (const ch of text) keyClick(ch) }
+            const stored = () => Plan.plannedSteps(max, page.stepsOf, page.ownFrom, 3).map(r => r.text)
+            tryVerify(() => field(2) !== null)
+            waitForRendering(list)
+            mouseClick(field(0))
+            type("80/3/2")
+            keyClick(Qt.Key_Tab)
+            verify(field(1).activeFocus)
+            type("60/a")
+            keyClick(Qt.Key_Tab)
+            verify(field(2).activeFocus)
+            verify(field(1).error)
+            type("70/2/2")
+            keyClick(Qt.Key_Tab)
+            compare(stored(), ["80/3/2", "", "70/2/2"])
+            // The other week's save left it, and the message with it
+            compare(field(1).text, "60/a")
+            const label = Plan.plannedSteps(max, 1, page.ownFrom, 2)[1].label
+            verify(findChild(page, "stepsError").text.indexOf(label) === 0)
+            mouseClick(field(1))
+            field(1).selectAll()
+            type("60/2")
+            keyClick(Qt.Key_Tab)
+            compare(stored(), ["80/3/2", "60/2/1", "70/2/2"])
+            compare(findChild(page, "stepsError").text, "")
+            compare(field(1).text, "60/2/1")
+
+            // Other weeks: the rows are new, the text that went is named
+            mouseClick(field(1)); field(1).selectAll(); type("x")
+            keyClick(Qt.Key_Tab)
+            const from = page.ownFrom
+            page.ownFrom = Store.addWeeks(from, 10)
+            tryVerify(() => field(1) !== null && field(1).text === "")
+            verify(findChild(page, "stepsError").text.endsWith("): x"))
+            page.ownFrom = from
+            while (Plan.undoLabel(max) !== "")
+                Plan.undo(max)
+        }
     }
 }
