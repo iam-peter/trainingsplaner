@@ -33,6 +33,25 @@ Item {
             tryCompare(settings, "visible", false)
         }
 
+        // OK keeps the categories of the Zusatzinfo, the coach's own too
+        function test_categoriesKept() {
+            // Copies: the property's list itself follows every change
+            const copy = () => Store.infoCategories.map(c => Object.assign({}, c))
+            const before = copy()
+            const own = { name: "Ruhepuls", code: "RP", unit: "1/min", decimals: 0, aggregate: "MIN" }
+            Store.infoCategories = before.concat([own])
+            settings.open()
+            tryCompare(settings, "opened", true)
+            settings.accept()
+            tryCompare(settings, "visible", false)
+            const after = copy()
+            Store.infoCategories = before
+            compare(after.length, before.length + 1)
+            const kept = after[after.length - 1]
+            for (const key in own)
+                compare(kept[key], own[key], key)
+        }
+
         // The DM Nachwuchs norms: AK 16-17 per weight class, AK 14 and 15
         // per kg of body weight; a changed one is kept with OK
         function test_normsByAgeGroup() {

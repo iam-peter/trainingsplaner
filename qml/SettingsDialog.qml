@@ -128,8 +128,11 @@ AppDialog {
         Store.sessionsPerDay = perDay1.checked ? 1 : perDay3.checked ? 3 : 2
         Store.dmNorms = dialog.norms
         const cats = []
-        for (let i = 0; i < categoryModel.count; ++i)
-            cats.push(categoryModel.get(i))
+        // Copies: the model's own items reach the Store empty
+        for (let i = 0; i < categoryModel.count; ++i) {
+            const c = categoryModel.get(i)
+            cats.push({ name: c.name, code: c.code, unit: c.unit, decimals: c.decimals, aggregate: c.aggregate })
+        }
         Store.infoCategories = cats
         Store.filterKader = kaderFilter.currentIndex > 0 ? kaderFilter.currentText : ""
         Store.filterSex = sexMen.checked ? 0 : sexWomen.checked ? 1 : -1
