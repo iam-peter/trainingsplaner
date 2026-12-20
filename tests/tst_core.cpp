@@ -1993,7 +1993,13 @@ void TestCore::itpFromRo()
     QCOMPARE(before[0].mhg, 55);
     QCOMPARE(erikasSteps(), stepsBefore);
 
+    // Bel. and WK of the old plan go as well, its note stays
+    QVERIFY(Planning::setMeta(erika, {QDate(2027, 3, 1), 3, QStringLiteral("HWK"), QStringLiteral("Urlaub")}));
     QVERIFY(Planning::itpFromRo(id, erika, 2.5));
+    const WeekMeta cleared = Planning::meta(erika, QDate(2027, 3, 1), QDate(2027, 3, 1)).value(0);
+    QCOMPARE(cleared.load, 0);
+    QCOMPARE(cleared.position, QString());
+    QCOMPARE(cleared.note, QStringLiteral("Urlaub"));
     const QList<WeekTarget> t = Planning::targets(QStringLiteral("muster_erika"), QDate(2027, 3, 1), QDate(2027, 3, 1));
     QCOMPARE(t.size(), 2);
     // Targets: snatch 80, clean & jerk 100

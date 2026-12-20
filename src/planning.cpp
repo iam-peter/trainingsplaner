@@ -418,6 +418,7 @@ bool copyRows(const QString &fromOwner, const QDate &fromMonday, const QString &
     const QDate toEnd = toMonday.addDays(7 * (weeks - 1));
     const qint64 offset = fromMonday.daysTo(toMonday);
     const QDateTime stamp = Database::now();
+    const QList<WeekMeta> copied = meta(fromOwner, fromMonday, fromEnd);
     bool ok = Database::deleteRows(QStringLiteral("week_targets"),
                                    QStringLiteral("owner = ? AND variant = 'S' AND monday BETWEEN ? AND ?"),
                                    {toOwner, iso(toMonday), iso(toEnd)}, stamp)
@@ -427,10 +428,22 @@ bool copyRows(const QString &fromOwner, const QDate &fromMonday, const QString &
         t.monday = t.monday.addDays(offset);
         ok = ok && setTarget(toOwner, t);
     }
-    for (WeekMeta m : meta(fromOwner, fromMonday, fromEnd)) {
-        m.monday = m.monday.addDays(offset);
-        ok = ok && setMeta(toOwner, m);
+    // Load and position of the old plan go too, also where the new one has
+    // none: a HWK left over would count as the main competition
+    QMap<QDate, WeekMeta> weeksMeta;
+    for (WeekMeta m : meta(toOwner, toMonday, toEnd)) {
+        if (m.load == 0 && m.position.isEmpty())
+            continue;
+        m.load = 0;
+        m.position.clear();
+        weeksMeta.insert(m.monday, m);
     }
+    for (WeekMeta m : copied) {
+        m.monday = m.monday.addDays(offset);
+        weeksMeta.insert(m.monday, m);
+    }
+    for (const WeekMeta &m : std::as_const(weeksMeta))
+        ok = ok && setMeta(toOwner, m);
     QSqlQuery q;
     q.prepare(QStringLiteral("SELECT monday, exercise, steps FROM planned_steps WHERE owner = ? AND monday BETWEEN ? AND ?"));
     q.addBindValue(fromOwner);
