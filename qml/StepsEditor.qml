@@ -218,6 +218,9 @@ RowLayout {
         placeholderText: root.actual ? "z. B. 70/3/2 80/2/2/1 (kg/SG/ANZ/UG)" : "z. B. 70/3/2 80/2/2 (kg/SG/ANZ)"
         // What cannot be read is framed red and not taken
         error: !root.notationValid
+        // Typed, so the panel holds a change: without knowing, it would show
+        // another session and drop a line that cannot be read
+        onTextChanged: if (root.notationMode) root.changed()
         ToolTip.visible: activeFocus
         ToolTip.text: root.notationValid ? "Enter oder Tab übernimmt die Zeile, Esc bricht ab"
                                          : "Je Laststufe kg/SG/ANZ" + (root.actual ? "/UG" : "") + ", durch Leerzeichen getrennt"

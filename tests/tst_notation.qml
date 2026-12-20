@@ -156,5 +156,32 @@ Item {
                 Store.removeSession("test_tina", monday, "P", 1, 1)
             }
         }
+
+        // Another session chosen with an unreadable line: the panel stays
+        // and names it, instead of dropping it
+        function test_unreadableLineKeepsPanel() {
+            const monday = "2031-05-12"
+            for (const day of [1, 2])
+                Store.saveSession("test_tina", monday, "P", { day: day, number: 1, note: "", entries: [
+                    { kind: 0, exercise: day, steps: [{ kg: 50, reps: 3, sets: 2 }] } ] })
+            for (const name of ["SessionEditor", "ExerciseEditor"]) {
+                const session = name === "SessionEditor"
+                const e = createTemporaryObject(session ? sessionComponent : exerciseComponent, window)
+                const show = n => session ? e.edit("test_tina", monday, "P", n, 1) : e.edit("test_tina", monday, "P", n)
+                verify(show(1))
+                waitForRendering(window)
+                mouseClick(findChild(e, "kg1"))
+                type("/60/3x")
+                verify(e.dirty, name)
+                verify(!show(2), name)
+                verify(e.error.indexOf("60/3x") > 0, e.error)
+                compare(session ? e.day : e.exercise, 1)
+                keyClick(Qt.Key_Escape)
+                verify(show(2), name)
+                e.close()
+            }
+            for (const day of [1, 2])
+                Store.removeSession("test_tina", monday, "P", day, 1)
+        }
     }
 }
