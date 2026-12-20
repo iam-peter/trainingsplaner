@@ -85,6 +85,12 @@ public slots:
                 {QStringLiteral("last"), lastProject()}};
     }
     QString lastProject() { return QSettings().value(QStringLiteral("project/last")).toString(); }
+    void write(const QUrl &file, const QString &text)
+    {
+        QFile f(file.toLocalFile());
+        QVERIFY(f.open(QIODevice::WriteOnly));
+        f.write(text.toLatin1());
+    }
     bool rename(const QString &from, const QString &to) { return QFile::rename(from, to); }
 
 private:

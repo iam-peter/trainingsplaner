@@ -145,6 +145,7 @@ int main(int argc, char *argv[])
             return 1;
         }
         const BakImport::Result r = BakImport::importFile(parser.value(importOption));
+        Store::noteImport(r);
         fprintf(stdout, "%s\n", qPrintable(r.summary()));
         return r.ok && r.errors.isEmpty() ? 0 : 2;
     }

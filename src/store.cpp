@@ -945,6 +945,16 @@ QString Store::projectFolder() const
     return QUrl::fromLocalFile(QFileInfo(Database::path()).absolutePath()).toString();
 }
 
+void Store::noteImport(const BakImport::Result &r)
+{
+    const QString path = Database::path();
+    const QDateTime last = lastFullExport(path);
+    if (r.undated)
+        setLastFullExport(path, QDateTime());
+    else if (last.isValid() && r.oldest.isValid() && r.oldest < last)
+        setLastFullExport(path, r.oldest);
+}
+
 QVariantList Store::recentProjects() const
 {
     QVariantList list;
@@ -2736,10 +2746,11 @@ QString Store::exportBak(const QUrl &file, const QString &mode, const QString &s
     const BakExport::Result r = BakExport::exportFile(file.toLocalFile(), f);
     if (r.ok) {
         // Only an export up to which nothing is missing: all data, or the
-        // changes from the one before on
+        // changes from the one before on. Without one before, nobody knows
+        // what the changes since some day leave out.
         const QDateTime last = lastFullExport(Database::path());
         if (f.mode == BakExport::Filter::All
-            || (f.mode == BakExport::Filter::ChangedSince && (!last.isValid() || f.since <= last)))
+            || (f.mode == BakExport::Filter::ChangedSince && last.isValid() && f.since <= last))
             setLastFullExport(Database::path(), started);
     }
     return r.summary();
@@ -2761,6 +2772,7 @@ QString Store::lastExport() const
 QString Store::importBak(const QUrl &file, bool ignoreTimestamps)
 {
     const BakImport::Result r = BakImport::importFile(file.toLocalFile(), ignoreTimestamps);
+    noteImport(r);
     clearUndo();
     emit athletesChanged();
     emit dataReplaced();

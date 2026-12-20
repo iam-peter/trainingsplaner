@@ -49,7 +49,8 @@ AppDialog {
                 DateField { id: sinceDate }
                 TimeField { id: sinceTime; objectName: "sinceTime" }
                 Label {
-                    text: dialog.last !== "" ? "letzter Export: " + dialog.last : ""
+                    text: dialog.last !== "" ? "letzter vollständiger Stand: " + dialog.last
+                                             : "noch kein vollständiger Export"
                     color: Styles.TokenInterface.semantics.text_muted
                     font.pixelSize: 11
                 }

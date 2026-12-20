@@ -512,6 +512,12 @@ Result importText(const QString &text, bool ignoreTimestamps)
         }
         return false;
     };
+    const auto cameIn = [&r](const QDateTime &stamp) {
+        if (!stamp.isValid())
+            r.undated = true;
+        else if (!r.oldest.isValid() || stamp < r.oldest)
+            r.oldest = stamp;
+    };
     int stayDeleted = 0;
     for (const Incoming &row : std::as_const(rows)) {
         const TableSpec *spec = row.spec;
@@ -546,10 +552,12 @@ Result importText(const QString &text, bool ignoreTimestamps)
 
         if (isDeleted(v)) {
             if (exists) {
-                if (Database::deleteRows(spec->name, whereSql, key, incoming))
+                if (Database::deleteRows(spec->name, whereSql, key, incoming)) {
                     ++count.removed;
-                else
+                    cameIn(incoming);
+                } else {
                     r.errors.append(Database::lastError());
+                }
             } else {
                 ++count.skipped;
             }
@@ -585,6 +593,7 @@ Result importText(const QString &text, bool ignoreTimestamps)
                 ins.addBindValue(spec->toStored(column, v.value(c), row.scaled));
         }
         if (execQuery(ins, &r.errors)) {
+            cameIn(incoming);
             if (exists)
                 ++count.updated;
             else

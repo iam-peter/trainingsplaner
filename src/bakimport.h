@@ -1,6 +1,7 @@
 #pragma once
 
 #include <QByteArray>
+#include <QDateTime>
 #include <QMap>
 #include <QString>
 #include <QStringList>
@@ -33,6 +34,9 @@ struct Result
     int ignoredStatements = 0;
     QStringList errors;
     QStringList notes; // what was left out on purpose
+    // The oldest change that came in; undated when one had no time
+    QDateTime oldest;
+    bool undated = false;
 
     QString summary() const;
 };

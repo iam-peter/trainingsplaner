@@ -1,5 +1,6 @@
 #pragma once
 
+#include "bakimport.h"
 #include "model.h"
 
 #include <QHash>
@@ -118,6 +119,9 @@ public:
     // The open project is the one to start with from now on
     Q_INVOKABLE void keepProject();
     static void rememberProject(const QString &path);
+    // After an import into the open project: what came in keeps the time of
+    // its change, so the next export of changes has to start before it
+    static void noteImport(const BakImport::Result &r);
     QVariantMap printOptions() const;
     void setPrintOptions(const QVariantMap &v);
     QVariantList sessionTimes() const;

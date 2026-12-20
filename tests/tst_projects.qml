@@ -232,6 +232,9 @@ Item {
             // One athlete's weeks are not all
             Store.exportBak(file("eine"), "athlete", "", "", id, "10/2031", "12/2031")
             compare(Store.lastExport(), "")
+            // Without one of all data, changes since a day leave a gap
+            Store.exportBak(file("heute"), "since", "01.01.2026", "", "", "", "")
+            compare(Store.lastExport(), "")
             Store.exportBak(file("alle"), "all", "", "", "", "", "")
             const last = Store.lastExport()
             verify(last !== "")
@@ -241,6 +244,16 @@ Item {
             compare(Store.lastExport(), last)
             Store.exportBak(file("seit"), "since", "01.01." + (year - 1), "", "", "", "")
             verify(Store.lastExport() !== "")
+
+            // What an import brings is older than its arrival: the next
+            // export starts before it, so it passes it on
+            const old = file("alt")
+            testDatabase.write(old, 'INSERT IGNORE INTO sp VALUES ("alt_a","N","2020-05-04 10:00:00",NOW(),"u",'
+                                    + '"Alt","Anton","0",NULL,"",NULL)\r\n')
+            Store.importBak(old, false)
+            compare(Store.lastExport(), "04.05.2020 10:00")
+            verify(Store.exportBak(file("weiter"), "since", "04.05.2020", "10:00", "", "", "").indexOf("Sportler: 2") >= 0)
+            verify(Store.lastExport() !== "04.05.2020 10:00")
 
             // A copy goes on from there
             compare(Store.saveProjectAs(folder + "/exportkopie"), "")
