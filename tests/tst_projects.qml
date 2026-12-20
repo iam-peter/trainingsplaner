@@ -153,5 +153,33 @@ Item {
             Plan.removeMaz(maz)
             Store.removeAthlete(id)
         }
+
+        // "Änderungen seit" starts at the last export that missed nothing,
+        // each project's own
+        function test_lastExport() {
+            const file = n => "file://" + (folder.startsWith("/") ? "" : "/") + folder + "/" + n + ".bak"
+            compare(Store.newProject(folder + "/export"), "")
+            compare(Store.lastExport(), "")
+            const id = Store.saveAthlete({ lastName: "Export", firstName: "Eva", sex: 1 })
+            // One athlete's weeks are not all
+            Store.exportBak(file("eine"), "athlete", "", "", id, "10/2031", "12/2031")
+            compare(Store.lastExport(), "")
+            Store.exportBak(file("alle"), "all", "", "", "", "", "")
+            const last = Store.lastExport()
+            verify(last !== "")
+            // Changes from later on leave a gap; from before they do not
+            const year = new Date().getFullYear()
+            Store.exportBak(file("luecke"), "since", "01.01." + (year + 1), "", "", "", "")
+            compare(Store.lastExport(), last)
+            Store.exportBak(file("seit"), "since", "01.01." + (year - 1), "", "", "", "")
+            verify(Store.lastExport() !== "")
+
+            // A copy goes on from there
+            compare(Store.saveProjectAs(folder + "/exportkopie"), "")
+            verify(Store.lastExport() !== "")
+
+            compare(Store.openProject(original), "")
+            compare(Store.lastExport(), "")
+        }
     }
 }

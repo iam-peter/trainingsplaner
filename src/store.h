@@ -351,6 +351,8 @@ public:
                                   const QString &fromWeek, const QString &toWeek);
     Q_INVOKABLE QUrl suggestedExportUrl() const;
     // When the last export was written, "dd.MM.yyyy HH:mm", or empty
+    // The last export of this project that took everything up to then: one
+    // athlete's weeks do not count, nor do changes from later on
     Q_INVOKABLE QString lastExport() const;
     // Prints an image (a chart), fitted to the page
     Q_INVOKABLE bool printImage(const QImage &image, const QString &title);

@@ -13,10 +13,12 @@ AppDialog {
     width: 560
 
     property string summary
+    // "07.03.2026 18:30", "" without one
+    property string last
 
     onAboutToShow: {
         summary = ""
-        const last = Store.lastExport()
+        last = Store.lastExport()
         if (last !== "") {
             sinceDate.text = last.split(" ")[0]
             sinceTime.text = last.split(" ")[1]
@@ -47,7 +49,7 @@ AppDialog {
                 DateField { id: sinceDate }
                 TimeField { id: sinceTime; objectName: "sinceTime" }
                 Label {
-                    text: Store.lastExport() !== "" ? "letzter Export: " + Store.lastExport() : ""
+                    text: dialog.last !== "" ? "letzter Export: " + dialog.last : ""
                     color: Styles.TokenInterface.semantics.text_muted
                     font.pixelSize: 11
                 }
@@ -118,6 +120,7 @@ AppDialog {
             const mode = modeSince.checked ? "since" : modeAthlete.checked ? "athlete" : "all"
             dialog.summary = Store.exportBak(selectedFile, mode, sinceDate.text, sinceTime.time,
                                             athleteBox.currentValue || "", fromWeek.text, toWeek.text)
+            dialog.last = Store.lastExport()
         }
     }
 }

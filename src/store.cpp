@@ -917,6 +917,20 @@ QString shownName(const QString &path)
     return QFileInfo(path).completeBaseName();
 }
 
+// When each project was last exported as a whole, by its file
+QDateTime lastFullExport(const QString &path)
+{
+    return QSettings().value(QStringLiteral("export/lastFull")).toMap().value(QFileInfo(path).absoluteFilePath()).toDateTime();
+}
+
+void setLastFullExport(const QString &path, const QDateTime &time)
+{
+    QSettings s;
+    QVariantMap all = s.value(QStringLiteral("export/lastFull")).toMap();
+    all.insert(QFileInfo(path).absoluteFilePath(), time);
+    s.setValue(QStringLiteral("export/lastFull"), all);
+}
+
 } // namespace
 
 QString Store::projectName() const
@@ -1027,6 +1041,7 @@ QString Store::saveProjectAs(const QString &file)
     if (!Database::copyTo(path, &error))
         return QStringLiteral("Die Kopie „%1“ lässt sich nicht anlegen.\n\n%2")
             .arg(QDir::toNativeSeparators(path), error);
+    setLastFullExport(path, lastFullExport(Database::path())); // the copy has the same data
     return switchProject(path, true);
 }
 
@@ -2688,9 +2703,17 @@ QString Store::exportBak(const QUrl &file, const QString &mode, const QString &s
         if (f.toMonday < f.fromMonday)
             std::swap(f.fromMonday, f.toMonday);
     }
+    // From before reading: what changes meanwhile belongs to the next one
+    const QDateTime started = Database::now();
     const BakExport::Result r = BakExport::exportFile(file.toLocalFile(), f);
-    if (r.ok)
-        QSettings().setValue(QStringLiteral("export/last"), Database::now());
+    if (r.ok) {
+        // Only an export up to which nothing is missing: all data, or the
+        // changes from the one before on
+        const QDateTime last = lastFullExport(Database::path());
+        if (f.mode == BakExport::Filter::All
+            || (f.mode == BakExport::Filter::ChangedSince && (!last.isValid() || f.since <= last)))
+            setLastFullExport(Database::path(), started);
+    }
     return r.summary();
 }
 
@@ -2703,7 +2726,7 @@ QUrl Store::suggestedExportUrl() const
 
 QString Store::lastExport() const
 {
-    const QDateTime t = QSettings().value(QStringLiteral("export/last")).toDateTime();
+    const QDateTime t = lastFullExport(Database::path());
     return t.isValid() ? t.toString(QStringLiteral("dd.MM.yyyy HH:mm")) : QString();
 }
 
