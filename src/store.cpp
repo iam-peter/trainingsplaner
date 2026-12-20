@@ -34,6 +34,8 @@
 #include <QStandardPaths>
 #include <QUrl>
 
+#include <filesystem>
+
 #include <algorithm>
 #include <cmath>
 
@@ -1034,13 +1036,22 @@ QString Store::saveProjectAs(const QString &file)
         path += QLatin1Char('.') + kProjectSuffix;
     if (sameFile(path, Database::path()))
         return {};
-    // The file dialog has asked before replacing a file
-    if (QFileInfo::exists(path) && !QFile::remove(path))
-        return QStringLiteral("„%1“ lässt sich nicht ersetzen.").arg(QDir::toNativeSeparators(path));
+    // The file dialog has asked before replacing a file. The old one goes
+    // only once the copy is complete: on a full disk it would be lost.
+    const QString part = path + QStringLiteral(".neu");
+    QFile::remove(part); // left over from a crash
     QString error;
-    if (!Database::copyTo(path, &error))
+    if (!Database::copyTo(part, &error)) {
+        QFile::remove(part);
         return QStringLiteral("Die Kopie „%1“ lässt sich nicht anlegen.\n\n%2")
             .arg(QDir::toNativeSeparators(path), error);
+    }
+    std::error_code failed;
+    std::filesystem::rename(QFileInfo(part).filesystemFilePath(), QFileInfo(path).filesystemFilePath(), failed);
+    if (failed) {
+        QFile::remove(part);
+        return QStringLiteral("„%1“ lässt sich nicht ersetzen.").arg(QDir::toNativeSeparators(path));
+    }
     setLastFullExport(path, lastFullExport(Database::path())); // the copy has the same data
     return switchProject(path, true);
 }

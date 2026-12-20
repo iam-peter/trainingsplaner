@@ -85,6 +85,26 @@ Item {
             verify(!Store.athletes.some(a => a.id === id))
         }
 
+        // A copy that fails leaves the file it was to replace as it was
+        function test_saveAsKeepsOldFile() {
+            compare(Store.newProject(folder + "/ziel"), "")
+            const id = Store.saveAthlete({ lastName: "Bleibt", firstName: "Berta", sex: 1 })
+            compare(Store.openProject(original), "")
+            testDatabase.setReadOnly(true)
+            const error = Store.saveProjectAs(folder + "/ziel")
+            testDatabase.setReadOnly(false)
+            verify(error.indexOf("lässt sich nicht anlegen") > 0, error)
+            compare(Store.databasePath, original)
+            compare(Store.openProject(folder + "/ziel.trainingsplaner"), "")
+            compare(Store.athletes.map(a => a.id), [id])
+
+            // One that succeeds replaces it
+            compare(Store.openProject(original), "")
+            compare(Store.saveProjectAs(folder + "/ziel"), "")
+            verify(Store.athletes.some(a => a.id === "test_tina"))
+            verify(!Store.athletes.some(a => a.id === id))
+        }
+
         // The window follows: its title names the project, the pages show
         // the other file's athletes, a new project brings the welcome dialog
         function test_windowFollows() {
