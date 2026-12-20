@@ -81,6 +81,21 @@ Item {
             Plan.removeMaz(m)
         }
 
+        // Plan and "% Ziel" are two choices, not one
+        function test_1_basisAndUnit() {
+            page.athleteId = ids[0]
+            page.show("chart")
+            const tab = findChild(page, "chartTab")
+            const on = name => findChild(tab, name).checked
+            verify(on("chartIst") && on("chartKg"))
+            findChild(tab, "chartPlan").checked = true
+            verify(on("chartKg"))
+            findChild(tab, "chartZiel").checked = true
+            verify(on("chartPlan") && !on("chartKg"))
+            findChild(tab, "chartIst").checked = true
+            findChild(tab, "chartKg").checked = true
+        }
+
         function test_2_inTheChart() {
             page.athleteId = ids[0]
             page.show("chart")
@@ -94,6 +109,7 @@ Item {
             verify(names.indexOf("Kader XK") >= 0)
             compare(tab.groups.find(g => g.name === "Kader TK").ids.length, 3)
 
+            waitForRendering(page)
             const box = findChild(tab, "chartGroupBox")
             box.currentIndex = names.indexOf("Kader TK")
             mouseClick(findChild(tab, "chartGroup"))

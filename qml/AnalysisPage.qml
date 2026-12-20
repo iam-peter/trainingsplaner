@@ -477,15 +477,19 @@ Page {
                     currentIndex: 1
                     onActivated: chartTab.reload()
                 }
-                RadioButton { text: "Ist"; checked: true; onToggled: chartTab.reload() }
-                RadioButton { id: chPlan; text: "Plan"; onToggled: chartTab.reload() }
+                // Two choices in one row: without groups, the buttons of a row
+                // exclude each other, and "% Ziel" took back "Plan"
+                ButtonGroup { id: chartBasis }
+                ButtonGroup { id: chartUnit }
+                RadioButton { objectName: "chartIst"; text: "Ist"; ButtonGroup.group: chartBasis; checked: true; onToggled: chartTab.reload() }
+                RadioButton { id: chPlan; objectName: "chartPlan"; text: "Plan"; ButtonGroup.group: chartBasis; onToggled: chartTab.reload() }
                 // Both in one chart: the plan dashed
-                RadioButton { id: chBoth; objectName: "chartBoth"; text: "Ist + Plan"; onToggled: chartTab.reload() }
-                RadioButton { id: chItp; text: "ITP"; onToggled: chartTab.reload() }
+                RadioButton { id: chBoth; objectName: "chartBoth"; text: "Ist + Plan"; ButtonGroup.group: chartBasis; onToggled: chartTab.reload() }
+                RadioButton { id: chItp; text: "ITP"; ButtonGroup.group: chartBasis; onToggled: chartTab.reload() }
                 Item { Layout.preferredWidth: 8 }
-                RadioButton { text: "kg"; checked: true; onToggled: chartTab.reload() }
-                RadioButton { id: chZiel; text: "% Ziel"; enabled: chMaz.currentIndex > 0; onToggled: chartTab.reload() }
-                RadioButton { id: chWk; text: "% WK"; enabled: chMaz.currentIndex > 0; onToggled: chartTab.reload() }
+                RadioButton { id: chKg; objectName: "chartKg"; text: "kg"; ButtonGroup.group: chartUnit; checked: true; onToggled: chartTab.reload() }
+                RadioButton { id: chZiel; objectName: "chartZiel"; text: "% Ziel"; ButtonGroup.group: chartUnit; enabled: chMaz.currentIndex > 0; onToggled: chartTab.reload() }
+                RadioButton { id: chWk; text: "% WK"; ButtonGroup.group: chartUnit; enabled: chMaz.currentIndex > 0; onToggled: chartTab.reload() }
             }
             RowLayout {
                 spacing: 8
