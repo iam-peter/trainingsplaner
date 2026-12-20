@@ -87,8 +87,9 @@ QString sessionTitle(const Session &s)
 // Draws one step, either as  kg        or as  kg/reps/sets
 //                            ── sets
 //                            reps
+// Returns its width; with draw false only that.
 double drawStep(QPainter *p, const Page &pg, const Options &o, double x, const QRectF &row,
-                const Step &s)
+                const Step &s, bool draw = true)
 {
     const QFont big = font(o.fontNormal);
     const QFont small = font(o.fontSmall);
@@ -99,8 +100,8 @@ double drawStep(QPainter *p, const Page &pg, const Options &o, double x, const Q
             text += QStringLiteral(" (%1 ug)").arg(s.failed);
         p->setFont(big);
         w = QFontMetricsF(big, p->device()).horizontalAdvance(text);
-        p->drawText(QRectF(x, row.top(), w + pg.mm(1), row.height()), Qt::AlignLeft | Qt::AlignVCenter,
-                    text);
+        if (draw)
+            p->drawText(QRectF(x, row.top(), w + pg.mm(1), row.height()), Qt::AlignLeft | Qt::AlignVCenter, text);
         return w;
     }
 
@@ -111,23 +112,27 @@ double drawStep(QPainter *p, const Page &pg, const Options &o, double x, const Q
     const double fracW = qMax(fm.horizontalAdvance(kg), fm.horizontalAdvance(reps)) + pg.mm(1);
     const double mid = row.center().y();
 
-    p->setFont(big);
-    p->drawText(QRectF(x, row.top(), fracW, mid - row.top()), Qt::AlignHCenter | Qt::AlignBottom, kg);
-    p->drawLine(QPointF(x, mid), QPointF(x + fracW, mid));
-    p->drawText(QRectF(x, mid, fracW, row.bottom() - mid), Qt::AlignHCenter | Qt::AlignTop, reps);
+    if (draw) {
+        p->setFont(big);
+        p->drawText(QRectF(x, row.top(), fracW, mid - row.top()), Qt::AlignHCenter | Qt::AlignBottom, kg);
+        p->drawLine(QPointF(x, mid), QPointF(x + fracW, mid));
+        p->drawText(QRectF(x, mid, fracW, row.bottom() - mid), Qt::AlignHCenter | Qt::AlignTop, reps);
+    }
     w = fracW;
     const QFontMetricsF sm(small, p->device());
     p->setFont(small);
     if (!sets.isEmpty()) {
         const double sw = sm.horizontalAdvance(sets) + pg.mm(0.8);
-        p->drawText(QRectF(x + fracW + pg.mm(0.3), row.top(), sw, row.height()),
-                    Qt::AlignLeft | Qt::AlignVCenter, sets);
+        if (draw)
+            p->drawText(QRectF(x + fracW + pg.mm(0.3), row.top(), sw, row.height()),
+                        Qt::AlignLeft | Qt::AlignVCenter, sets);
         w += sw;
     }
     if (s.failed > 0) {
         const QString f = QStringLiteral("(%1 ug)").arg(s.failed);
-        p->drawText(QRectF(x + w + pg.mm(0.5), row.top(), sm.horizontalAdvance(f) + pg.mm(1), row.height()),
-                    Qt::AlignLeft | Qt::AlignVCenter, f);
+        if (draw)
+            p->drawText(QRectF(x + w + pg.mm(0.5), row.top(), sm.horizontalAdvance(f) + pg.mm(1), row.height()),
+                        Qt::AlignLeft | Qt::AlignVCenter, f);
         w += sm.horizontalAdvance(f) + pg.mm(1);
     }
     return w;
@@ -146,7 +151,33 @@ void drawSession(Page &pg, const Options &o, const Session &s)
     const double weightH = pg.mm((o.notation == Options::Slash ? 6.5 : 10) * scale);
     const double textH = pg.mm(6.5 * scale);
 
-    auto rowHeight = [&](const Entry &e) { return e.kind == Entry::Weights ? weightH : textH; };
+    // The steps in as many lines as they need: each step's place from the
+    // left and its line. Further right they would run over the figures.
+    struct Place { double x; int line; };
+    const double contentW = cContent - pg.mm(3), gap = pg.mm(5);
+    const auto places = [&](const QList<Step> &steps, double *end) {
+        QList<Place> list;
+        double x = 0;
+        int line = 0;
+        for (const Step &st : steps) {
+            const double w = drawStep(p, pg, o, 0, QRectF(0, 0, contentW, weightH), st, false);
+            if (x > 0 && x + w > contentW) {
+                x = 0;
+                ++line;
+            }
+            list.append({x, line});
+            x += w + gap;
+        }
+        if (end)
+            *end = x;
+        return list;
+    };
+    auto rowHeight = [&](const Entry &e) {
+        if (e.kind != Entry::Weights)
+            return textH;
+        const QList<Place> list = places(e.steps, nullptr);
+        return weightH * (list.isEmpty() ? 1 : list.last().line + 1);
+    };
     double total = headH + o.blankPerSession * textH;
     for (const Entry &e : s.entries)
         total += rowHeight(e);
@@ -200,13 +231,19 @@ void drawSession(Page &pg, const Options &o, const Session &s)
         const QRectF content(xContent + pg.mm(1.5), top + pg.mm(0.6), cContent - pg.mm(3),
                              h - pg.mm(1.2));
         if (e.kind == Entry::Weights) {
-            double x = content.left();
-            for (const Step &st : e.steps)
-                x += drawStep(p, pg, o, x, content, st) + pg.mm(5);
+            double x = 0;
+            const QList<Place> list = places(e.steps, &x);
+            x += content.left();
+            const auto line = [&](int i) {
+                return QRectF(content.left(), content.top() + i * weightH, content.width(), weightH - pg.mm(1.2));
+            };
+            for (int i = 0; i < list.size(); ++i)
+                drawStep(p, pg, o, content.left() + list[i].x, line(list[i].line), e.steps[i]);
             // The line's note after its steps, as far as there is room
             if (!e.note.isEmpty() && x < content.right() - pg.mm(8)) {
                 p->setFont(font(o.fontSmall, false, true));
-                const QRectF room(x, content.top(), content.right() - x, content.height());
+                const QRectF last = line(list.isEmpty() ? 0 : list.last().line);
+                const QRectF room(x, last.top(), last.right() - x, last.height());
                 p->drawText(room, Qt::AlignLeft | Qt::AlignVCenter,
                             QFontMetricsF(p->font(), p->device()).elidedText(e.note, Qt::ElideRight, room.width()));
             }

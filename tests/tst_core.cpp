@@ -16,13 +16,15 @@
 #include "report.h"
 #include "youth.h"
 
+#include <QBuffer>
 #include <QFile>
 #include <QFileInfo>
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
-#include <QPdfWriter>
 #include <QPageLayout>
+#include <QPaintEngine>
+#include <QPdfWriter>
 #include <QTimeZone>
 
 #include <QSqlDatabase>
@@ -66,6 +68,7 @@ private slots:
     void nextWeight();
     void printWithAllOptions();
     void exportRoundTrip();
+    void printLongSteps();
     void importKeepsDeletions();
     void exportOtherScripts();
     void lineNotes();
@@ -1435,6 +1438,92 @@ void TestCore::exportRoundTrip()
 
     Database::close();
     QVERIFY(Database::open(first));
+}
+
+namespace {
+
+// A page that notes the texts drawn on it and where
+struct DrawnText
+{
+    QString text;
+    QRectF rect;
+};
+class TextEngine : public QPaintEngine
+{
+public:
+    TextEngine() : QPaintEngine(AllFeatures) {}
+    bool begin(QPaintDevice *) override { return true; }
+    bool end() override { return true; }
+    void updateState(const QPaintEngineState &) override {}
+    void drawPixmap(const QRectF &, const QPixmap &, const QRectF &) override {}
+    void drawPolygon(const QPointF *, int, PolygonDrawMode) override {}
+    Type type() const override { return User; }
+    void drawTextItem(const QPointF &p, const QTextItem &item) override
+    {
+        texts.append({item.text(), QRectF(p.x(), p.y() - item.ascent(), item.width(), item.ascent() + item.descent())});
+    }
+    QList<DrawnText> texts;
+};
+class TextPage : public QPdfWriter
+{
+public:
+    explicit TextPage(QIODevice *unused) : QPdfWriter(unused)
+    {
+        setResolution(300);
+        setPageLayout(WeekReport::Options().pageLayout());
+    }
+    QPaintEngine *paintEngine() const override { return &engine; }
+    mutable TextEngine engine;
+};
+
+} // namespace
+
+// More steps than a line has room for go on below, not over WH, MHG, BW
+void TestCore::printLongSteps()
+{
+    Week w;
+    w.monday = QDate(2026, 11, 9);
+    Session s;
+    s.day = 1;
+    s.number = 1;
+    Entry e;
+    e.exercise = 1;
+    for (int i = 0; i < 14; ++i)
+        e.steps.append({100.0 + i, 3, 2, 1});
+    Entry next;
+    next.kind = Entry::FreeText;
+    next.text = QStringLiteral("danach");
+    s.entries = {e, next};
+    w.sessions = {s};
+    for (const WeekReport::Options::Notation notation : {WeekReport::Options::Slash, WeekReport::Options::Fraction}) {
+        WeekReport::Options o;
+        o.notation = notation;
+        o.figures = false;
+        QBuffer buffer;
+        TextPage page(&buffer);
+        WeekReport::render(&page, w, {}, o);
+        double wh = 0, after = 0, lowest = 0;
+        for (const DrawnText &t : std::as_const(page.engine.texts)) {
+            if (t.text == QLatin1String("WH"))
+                wh = t.rect.center().x() - 5 * 300 / 25.4; // its column is 10 mm wide
+            if (t.text == QLatin1String("danach"))
+                after = t.rect.top();
+        }
+        QVERIFY(wh > 0);
+        QSet<int> found, lines;
+        for (const DrawnText &t : std::as_const(page.engine.texts)) {
+            const int kg = t.text.left(3).toInt();
+            if (kg < 100 || kg > 113 || t.rect.left() > wh)
+                continue;
+            found.insert(kg);
+            lines.insert(qRound(t.rect.top()));
+            lowest = qMax(lowest, t.rect.bottom());
+            QVERIFY2(t.rect.right() <= wh, qPrintable(t.text));
+        }
+        QCOMPARE(found.size(), 14);
+        QVERIFY(lines.size() >= 2);
+        QVERIFY(after > lowest); // the next line starts below them
+    }
 }
 
 // What was deleted here stays deleted when an older export comes in; a
