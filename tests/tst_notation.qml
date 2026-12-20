@@ -15,6 +15,9 @@ Item {
         StepsEditor { width: 800; jump: 5 }
     }
 
+    Component { id: sessionComponent; SessionEditor { width: 800; height: 600 } }
+    Component { id: exerciseComponent; ExerciseEditor { width: 800; height: 600 } }
+
     TestCase {
         name: "Notation"
         when: windowShown
@@ -120,6 +123,38 @@ Item {
             compare(e.parseNotation("70/3/2 74/1/"), [{ kg: 70, reps: 3, sets: 2, failed: 0 },
                                                       { kg: 74, reps: 1, sets: 1, failed: 0 }])
             compare(e.parseNotation("70//2"), null)
+        }
+
+        // Saving in the middle of the line takes it; one that cannot be
+        // read stays, and the panel with it
+        function test_savedWhileTyping() {
+            const monday = "2031-05-05"
+            for (const name of ["SessionEditor", "ExerciseEditor"]) {
+                const session = name === "SessionEditor"
+                Store.saveSession("test_tina", monday, "P", { day: 1, number: 1, note: "", entries: [
+                    { kind: 0, exercise: 1, steps: [{ kg: 50, reps: 3, sets: 2 }] } ] })
+                const e = createTemporaryObject(session ? sessionComponent : exerciseComponent, window)
+                verify(session ? e.edit("test_tina", monday, "P", 1, 1) : e.edit("test_tina", monday, "P", 1))
+                waitForRendering(window)
+                const kg = findChild(e, "kg1")
+                mouseClick(kg)
+                type("70/3/2 80/")
+                const field = findChild(e, "notationField")
+                verify(field.activeFocus)
+                type("x")
+                verify(!e.save(), name)
+                verify(e.dirty)
+                verify(!e.saveFailed)
+                verify(e.error.indexOf("70/3/2 80/x") > 0, e.error)
+                verify(!e.close())
+                keyClick(Qt.Key_Backspace)
+                type("2/2")
+                verify(e.save(), name)
+                compare(e.error, "")
+                compare(Store.session("test_tina", monday, "P", 1, 1).entries[0].steps.map(s => [s.kg, s.reps, s.sets]),
+                        [[50, 3, 2], [70, 3, 2], [80, 2, 2]], name)
+                Store.removeSession("test_tina", monday, "P", 1, 1)
+            }
         }
     }
 }

@@ -57,6 +57,11 @@ Frame {
     readonly property bool exerciseValid: exerciseInfo !== null && exerciseInfo.text === (kind === 1)
     readonly property var week: weekStats[String(exercise)] || null
 
+    // Takes a line of weights still being typed as notation (StepsEditor);
+    // false when it cannot be read
+    function finish() { return kind !== 0 || stepsEditor.finish() }
+    readonly property string typedNotation: stepsEditor.typedNotation
+
     function value() {
         return {
             kind: kind,

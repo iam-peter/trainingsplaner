@@ -44,6 +44,13 @@ RowLayout {
     property bool notationMode: false
     readonly property bool notationValid: parseNotation(notationField.text) !== null
 
+    // Before saving: a line still being typed is taken. False when it
+    // cannot be read; it stays shown then.
+    function finish() {
+        return !notationMode || applyNotation()
+    }
+    readonly property string typedNotation: notationMode ? notationField.text.trim() : ""
+
     // The steps as notation, without proposed weights
     function notation() {
         return value().map(s => Store.kgText(s.kg) + "/" + Math.max(1, s.reps) + "/" + Math.max(1, s.sets)

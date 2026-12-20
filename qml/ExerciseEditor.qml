@@ -23,7 +23,8 @@ FocusScope {
     property bool floating: false
     // Why the last save failed, "" when it did not; the edits stay
     property string error: ""
-    readonly property bool saveFailed: error !== ""
+    // It could not be stored, for a reason outside of the fields
+    property bool saveFailed: false
     property bool valid: false
     property var weekStats: ({})
     // Last week and the ITP's targets (Store.weekContext)
@@ -88,6 +89,7 @@ FocusScope {
         for (const r of data.rows)
             addRow(r, false)
         error = ""
+        saveFailed = false
         dirty = false
         recalc()
     }
@@ -155,12 +157,22 @@ FocusScope {
     function save() {
         if (!opened)
             return true
+        saveFailed = false
+        // A line still being typed as "70/3/2 80/2/2" counts as it stands
+        for (let i = 0; i < rowRepeater.count; ++i) {
+            const item = rowRepeater.itemAt(i)
+            if (item && !item.finish()) {
+                error = "„" + item.typedNotation + "“ ist nicht lesbar: je Laststufe kg/SG/ANZ, durch Leerzeichen getrennt."
+                return false
+            }
+        }
         if (dirty && valid) {
             saving = true
             const saved = Store.saveExerciseWeek(athleteId, monday, variant, exercise, collect())
             saving = false
             if (!saved) {
                 error = Store.saveError()
+                saveFailed = true
                 return false
             }
         }

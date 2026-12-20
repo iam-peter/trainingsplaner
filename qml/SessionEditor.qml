@@ -141,6 +141,14 @@ FocusScope {
             error = "„bis“ liegt vor „von“."
             return false
         }
+        // A line still being typed as "70/3/2 80/2/2" counts as it stands
+        for (let i = 0; i < entryRepeater.count; ++i) {
+            const item = entryRepeater.itemAt(i)
+            if (item && !item.finish()) {
+                error = "„" + item.typedNotation + "“ ist nicht lesbar: je Laststufe kg/SG/ANZ, durch Leerzeichen getrennt."
+                return false
+            }
+        }
         error = ""
         if (dirty) {
             saving = true

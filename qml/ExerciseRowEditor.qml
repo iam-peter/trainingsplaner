@@ -30,6 +30,10 @@ Frame {
         stepsEditor.setSteps(list)
     }
 
+    // As in EntryEditor: a line still being typed is taken
+    function finish() { return stepsEditor.finish() }
+    readonly property string typedNotation: stepsEditor.typedNotation
+
     function value() {
         return {
             origDay: source.origDay || 0,
