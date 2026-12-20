@@ -1,5 +1,6 @@
 import QtQuick
 import QtTest
+import QtQuick.Controls
 import Trainingsplaner
 
 // The load chart's numbers: per week of the MAZ the ITP's target, what
@@ -82,6 +83,57 @@ Item {
             const wk = Plan.loadCourse(athlete, mazId, "", 0, 1, "wk")
             compare(wk.reference, 80)
             compare(wk.actual.bw[0], 81)         // 65 of 80 kg, rounded
+        }
+
+        // The RO of the MAZ in the athlete's kg, and an earlier MAZ from
+        // its first week on
+        function test_compare() {
+            const ro = Plan.roOwner(mazId)
+            verify(Plan.setWeekTarget({ owner: ro, monday: w1, exercise: 1, wh: 12, mhg: 71, bw: 80 }))
+            let c = Plan.loadCourse(athlete, mazId, "", 0, 1, "kg", mazId, "R")
+            compare(c.compare.name, "VM RO")
+            compare(c.compare.bw[0], 80)         // 80 % of 100 kg
+            compare(c.compare.mhg[0], 70)        // 71 kg on the 2.5 kg step
+            compare(c.compare.bw[1], undefined)
+            compare(c.report.blocks.find(b => b.kind === "table").rows[0].length, 16)
+            const before = Plan.saveMaz({ name: "Davor", shortName: "DV", sex: 1, from: "8/2031", to: "9/2031" }).id
+            Plan.saveMazAthlete({ mazId: before, athleteId: athlete, targetSnatch: 50, targetCleanJerk: 60 })
+            const b1 = Plan.maz(before).fromMonday
+            Plan.setWeekTarget({ owner: athlete, monday: b1, exercise: 1, wh: 10, mhg: 40, bw: 45 })
+            c = Plan.loadCourse(athlete, mazId, "", 0, 1, "kg", before, "T")
+            compare(c.compare.bw, [45, undefined, undefined])
+            // In % each against its own target
+            c = Plan.loadCourse(athlete, mazId, "", 0, 1, "ziel", before, "T")
+            compare(c.compare.bw[0], 90)
+            c = Plan.loadCourse(athlete, before, "", 0, 1, "kg", mazId, "I")
+            compare(c.compare.bw[0], 65)
+            compare(c.compare.wh[0], 10)
+            compare(Plan.loadCourse(athlete, mazId, "", 0, 1, "kg").compare, undefined)
+            Plan.undo(athlete)
+            Plan.undo(ro)
+            Plan.removeMaz(before)
+        }
+
+        // A double click on a week asks for its target, with the weight
+        // clicked; taken, it is in the ITP and can be undone
+        function test_doubleClick() {
+            dialog.show(athlete, w2, mazId, 1)
+            tryCompare(dialog, "opened", true)
+            const chart = findChild(dialog.contentItem, "loadChart")
+            waitForRendering(chart)
+            tryVerify(() => chart.highest !== 100)
+            const y = chart.topTop + chart.topHeight * (1 - (60 - chart.lowest) / (chart.highest - chart.lowest))
+            mouseDoubleClickSequence(chart, chart.xAt(1), y)
+            const bw = findChild(Overlay.overlay, "targetBw") || findChild(window.Window.window, "targetBw")
+            tryVerify(() => bw && bw.activeFocus)
+            compare(bw.text, "60")
+            keyClick(Qt.Key_Return)
+            tryVerify(() => Plan.itpForWeek(athlete, w2, 1).bw === 60)
+            compare(dialog.opened, true)
+            verify(Plan.undoLabel(athlete).indexOf("Ziel TÜ 1") === 0)
+            keyClick(Qt.Key_Z, Qt.ControlModifier)
+            tryVerify(() => Plan.itpForWeek(athlete, w2, 1).bw === 0)
+            dialog.close()
         }
 
         function test_dialogFindsTheMaz() {

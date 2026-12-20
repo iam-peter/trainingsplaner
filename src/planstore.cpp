@@ -325,7 +325,8 @@ bool Plan::copyPlan(const QString &fromOwner, const QString &fromMonday, const Q
 }
 
 QVariantMap Plan::loadCourse(const QString &athleteId, const QString &mazId, const QString &fromMonday,
-                             int weeks, int exercise, const QString &reference) const
+                             int weeks, int exercise, const QString &reference, const QString &compareMaz,
+                             const QString &compareBasis) const
 {
     QVariantMap result;
     if (athleteId.isEmpty() || exercise == 0)
@@ -352,43 +353,53 @@ QVariantMap Plan::loadCourse(const QString &athleteId, const QString &mazId, con
     const QDate to = from.addDays(7 * (n - 1));
 
     // What the weights are measured against
-    double ref = 0;
     QString unit = QStringLiteral("kg");
-    if (inMaz && (reference == QLatin1String("ziel") || reference == QLatin1String("wk"))) {
-        if (reference == QLatin1String("ziel")) {
-            ref = Planning::targetFor(ma, exercise);
-        } else {
-            const Exercise *e = Catalog::find(exercise);
-            ref = e && e->lift == Exercise::Snatch ? ma.compSnatch : ma.compCleanJerk;
-        }
-        if (ref > 0)
-            unit = QStringLiteral("%");
-    }
-    auto weight = [&](double kg) -> QVariant {
+    auto referenceOf = [&](const MazAthlete &a) {
+        if (reference == QLatin1String("ziel"))
+            return Planning::targetFor(a, exercise);
+        if (reference != QLatin1String("wk"))
+            return 0.0;
+        const Exercise *e = Catalog::find(exercise);
+        return e && e->lift == Exercise::Snatch ? a.compSnatch : a.compCleanJerk;
+    };
+    const double ref = inMaz ? referenceOf(ma) : 0;
+    if (ref > 0)
+        unit = QStringLiteral("%");
+    auto weightOf = [](double kg, double reference) -> QVariant {
         if (kg <= 0)
             return QVariant();
-        return ref > 0 ? QVariant(qRound(kg * 100.0 / ref)) : QVariant(kg);
+        return reference > 0 ? QVariant(qRound(kg * 100.0 / reference)) : QVariant(kg);
     };
+    auto weight = [&](double kg) { return weightOf(kg, ref); };
 
     // Targets: the exercise's, and K1-7 per week (a complex's own target,
     // else the sum of its exercises')
-    QMap<QDate, WeekTarget> target;
-    QMap<QDate, QMap<int, int>> groupWh;     // week -> group -> wh
-    QMap<QDate, QSet<int>> groupOwn;
-    const QList<WeekTarget> targets = Planning::targets(athleteId, from, to);
-    for (const WeekTarget &t : targets) {
-        if (t.exercise == exercise)
-            target.insert(t.monday, t);
-        if (t.exercise < 0 && -t.exercise <= Catalog::summaryGroups && t.wh > 0) {
-            groupWh[t.monday][-t.exercise] = t.wh;
-            groupOwn[t.monday].insert(-t.exercise);
+    struct Targets { QMap<QDate, WeekTarget> exercise; QMap<QDate, int> wh17; };
+    auto targetsOf = [&](const QString &owner, const QDate &first, const QDate &last) {
+        Targets result;
+        QMap<QDate, QMap<int, int>> groupWh;     // week -> group -> wh
+        QMap<QDate, QSet<int>> groupOwn;
+        const QList<WeekTarget> targets = Planning::targets(owner, first, last);
+        for (const WeekTarget &t : targets) {
+            if (t.exercise == exercise)
+                result.exercise.insert(t.monday, t);
+            if (t.exercise < 0 && -t.exercise <= Catalog::summaryGroups && t.wh > 0) {
+                groupWh[t.monday][-t.exercise] = t.wh;
+                groupOwn[t.monday].insert(-t.exercise);
+            }
         }
-    }
-    for (const WeekTarget &t : targets) {
-        const Exercise *e = t.exercise > 0 ? Catalog::find(t.exercise) : nullptr;
-        if (e && e->group >= 1 && e->group <= Catalog::summaryGroups && !groupOwn[t.monday].contains(e->group))
-            groupWh[t.monday][e->group] += t.wh;
-    }
+        for (const WeekTarget &t : targets) {
+            const Exercise *e = t.exercise > 0 ? Catalog::find(t.exercise) : nullptr;
+            if (e && e->group >= 1 && e->group <= Catalog::summaryGroups && !groupOwn[t.monday].contains(e->group))
+                groupWh[t.monday][e->group] += t.wh;
+        }
+        for (auto it = groupWh.cbegin(); it != groupWh.cend(); ++it) {
+            for (int wh : it.value())
+                result.wh17[it.key()] += wh;
+        }
+        return result;
+    };
+    const Targets target = targetsOf(athleteId, from, to);
     QMap<QDate, int> load;
     QMap<QDate, QString> position;
     for (const WeekMeta &m : Planning::meta(athleteId, from, to)) {
@@ -401,9 +412,9 @@ QVariantMap Plan::loadCourse(const QString &athleteId, const QString &mazId, con
 
     // Done and planned: the exercise, and the reps of K1-7
     struct Done { QMap<QDate, QList<Step>> exercise; QMap<QDate, int> wh17; };
-    auto collect = [&](Variant v) {
+    auto collect = [&](Variant v, const QDate &first, const QDate &last) {
         Done d;
-        for (const Database::WeightLine &l : Database::weightLines(athleteId, v, from, to)) {
+        for (const Database::WeightLine &l : Database::weightLines(athleteId, v, first, last)) {
             if (l.exercise == exercise)
                 d.exercise[l.monday] += l.steps;
             const Exercise *e = Catalog::find(l.exercise);
@@ -412,8 +423,57 @@ QVariantMap Plan::loadCourse(const QString &athleteId, const QString &mazId, con
         }
         return d;
     };
-    const Done actual = collect(Variant::Actual);
-    const Done planned = collect(Variant::Plan);
+    const Done actual = collect(Variant::Actual, from, to);
+    const Done planned = collect(Variant::Plan, from, to);
+
+    // Another MAZ beside this one (or this one's RO), week by week from
+    // the first, its weights against its own reference
+    QVariantList cMhg, cBw, cWh;
+    QString compareName;
+    const Maz other = compareMaz.isEmpty() ? Maz() : Planning::maz(compareMaz);
+    if (other.from.isValid()) {
+        MazAthlete oa;
+        for (const MazAthlete &a : Planning::mazAthletes(other.id)) {
+            if (a.athleteId == athleteId)
+                oa = a;
+        }
+        const bool framework = compareBasis == QLatin1String("R");
+        const bool done = compareBasis == QLatin1String("I");
+        compareName = (other.shortName.isEmpty() ? other.name : other.shortName)
+                      + (framework ? QStringLiteral(" RO") : done ? QStringLiteral(" Ist") : QStringLiteral(" ITP"));
+        const Targets t = done ? Targets() : targetsOf(framework ? Planning::roOwner(other.id) : athleteId, other.from, other.to);
+        const Done d = done ? collect(Variant::Actual, other.from, other.to) : Done();
+        const double otherRef = ref > 0 ? referenceOf(oa) : 0;
+        for (int i = 0; i < n; ++i) {
+            const QDate m = other.from.addDays(7 * i);
+            if (m > other.to) {
+                cMhg.append(QVariant()); cBw.append(QVariant()); cWh.append(QVariant());
+                continue;
+            }
+            double mhg = 0, bw = 0;
+            int wh = 0;
+            if (done) {
+                const Stats st = Steps::compute(d.exercise.value(m));
+                mhg = st.mhg;
+                bw = st.bw;
+                wh = d.wh17.value(m);
+            } else {
+                WeekTarget x = t.exercise.value(m);
+                if (framework) {
+                    x.exercise = exercise;
+                    x = Planning::fromRo(x, oa, Planning::weightStep());
+                }
+                mhg = x.mhg;
+                bw = x.bw;
+                wh = t.wh17.value(m);
+            }
+            // In %, without a reference of that MAZ there is no weight
+            const bool comparable = ref <= 0 || otherRef > 0;
+            cMhg.append(comparable ? weightOf(mhg, otherRef) : QVariant());
+            cBw.append(comparable ? weightOf(bw, otherRef) : QVariant());
+            cWh.append(wh > 0 ? QVariant(wh) : QVariant());
+        }
+    }
 
     const QDate todayMonday = Weeks::mondayOf(QDate::currentDate());
     int todayIndex = -1;
@@ -427,10 +487,13 @@ QVariantMap Plan::loadCourse(const QString &athleteId, const QString &mazId, con
     const QString exName = Catalog::name(exercise);
     doc.title = QStringLiteral("Belastungsverlauf TÜ %1 %2").arg(exercise).arg(exName);
     QList<Report::Cells> rows;
-    rows.append(Report::cells({QStringLiteral("KW"), QStringLiteral("Tr.-Wo."), QStringLiteral("WK"), QStringLiteral("Bel."),
+    QStringList head({QStringLiteral("KW"), QStringLiteral("Tr.-Wo."), QStringLiteral("WK"), QStringLiteral("Bel."),
                                QStringLiteral("BW Ziel"), QStringLiteral("BW Ist"), QStringLiteral("BW Plan"),
                                QStringLiteral("MHG Ziel"), QStringLiteral("MHG Ist"), QStringLiteral("MHG Plan"),
-                               QStringLiteral("WH K1-7 Ziel"), QStringLiteral("WH K1-7 Ist"), QStringLiteral("WH K1-7 Plan")}));
+                               QStringLiteral("WH K1-7 Ziel"), QStringLiteral("WH K1-7 Ist"), QStringLiteral("WH K1-7 Plan")});
+    if (!compareName.isEmpty())
+        head << QStringLiteral("BW Vgl.") << QStringLiteral("MHG Vgl.") << QStringLiteral("WH K1-7 Vgl.");
+    rows.append(Report::cells(head));
     auto text = [](const QVariant &v) { return v.isValid() ? Steps::kgText(v.toDouble()) : QString(); };
     for (int i = 0; i < n; ++i) {
         const QDate m = from.addDays(7 * i);
@@ -451,10 +514,8 @@ QVariantMap Plan::loadCourse(const QString &athleteId, const QString &mazId, con
         } else {
             norms.append(QVariant());
         }
-        const WeekTarget t = target.value(m);
-        int z17 = 0;
-        for (int w : groupWh.value(m))
-            z17 += w;
+        const WeekTarget t = target.exercise.value(m);
+        const int z17 = target.wh17.value(m);
         const Stats a = Steps::compute(actual.exercise.value(m));
         const Stats p = Steps::compute(planned.exercise.value(m));
         zMhg.append(weight(t.mhg));
@@ -466,11 +527,14 @@ QVariantMap Plan::loadCourse(const QString &athleteId, const QString &mazId, con
         pMhg.append(weight(p.mhg));
         pBw.append(weight(p.bw));
         pWh.append(opt(planned.wh17.value(m)));
-        rows.append(Report::cells({QString::number(m.weekNumber()), text(countdowns.last()), position.value(m),
+        QStringList row({QString::number(m.weekNumber()), text(countdowns.last()), position.value(m),
                                    Planning::loadText(load.value(m)),
                                    text(zBw.last()), text(iBw.last()), text(pBw.last()),
                                    text(zMhg.last()), text(iMhg.last()), text(pMhg.last()),
-                                   text(zWh.last()), text(iWh.last()), text(pWh.last())}));
+                                   text(zWh.last()), text(iWh.last()), text(pWh.last())});
+        if (!compareName.isEmpty())
+            row << text(cBw[i]) << text(cMhg[i]) << text(cWh[i]);
+        rows.append(Report::cells(row));
     }
     doc.note(QStringLiteral("Gewichte in %1").arg(ref > 0 ? (reference == QLatin1String("ziel")
                                                                ? QStringLiteral("% des MAZ-Ziels (%1 kg)").arg(Steps::kgText(ref))
@@ -482,6 +546,8 @@ QVariantMap Plan::loadCourse(const QString &athleteId, const QString &mazId, con
                                        .arg(normTexts.join(QStringLiteral(", ")));
     if (!normText.isEmpty())
         doc.note(normText);
+    if (!compareName.isEmpty())
+        doc.note(QStringLiteral("Vgl.: %1, von der ersten Woche an verglichen").arg(compareName));
     doc.table(rows);
     result = {{QStringLiteral("labels"), labels},
               {QStringLiteral("norm"), norms}, {QStringLiteral("normText"), normText},
@@ -492,7 +558,39 @@ QVariantMap Plan::loadCourse(const QString &athleteId, const QString &mazId, con
               {QStringLiteral("actual"), QVariantMap{{QStringLiteral("mhg"), iMhg}, {QStringLiteral("bw"), iBw}, {QStringLiteral("wh"), iWh}}},
               {QStringLiteral("planned"), QVariantMap{{QStringLiteral("mhg"), pMhg}, {QStringLiteral("bw"), pBw}, {QStringLiteral("wh"), pWh}}},
               {QStringLiteral("report"), Report::toVariant(doc)}};
+    if (!compareName.isEmpty())
+        result.insert(QStringLiteral("compare"), QVariantMap{{QStringLiteral("mhg"), cMhg}, {QStringLiteral("bw"), cBw},
+                                                             {QStringLiteral("wh"), cWh}, {QStringLiteral("name"), compareName}});
     return result;
+}
+
+bool Plan::setWeekTarget(const QVariantMap &p)
+{
+    const QString owner = p.value(QStringLiteral("owner")).toString();
+    const QDate m = isoDate(p.value(QStringLiteral("monday")).toString());
+    const int exercise = p.value(QStringLiteral("exercise")).toInt();
+    if (owner.isEmpty() || !m.isValid() || exercise == 0)
+        return false;
+    WeekTarget t;
+    for (const WeekTarget &x : Planning::targets(owner, m, m)) {
+        if (x.exercise == exercise)
+            t = x;
+    }
+    t.monday = m;
+    t.exercise = exercise;
+    t.wh = qBound(0, p.value(QStringLiteral("wh")).toInt(), 9999);
+    t.mhg = Steps::roundKg(p.value(QStringLiteral("mhg")).toDouble());
+    t.bw = Steps::roundKg(p.value(QStringLiteral("bw")).toDouble());
+    if (!PlanHistory::instance().change(owner, m, m, QStringLiteral("Ziel TÜ %1, Woche %2").arg(exercise).arg(label(m)),
+                                        {m, exercise}, [&] { return Planning::setTarget(owner, t); }))
+        return false;
+    emit changed();
+    return true;
+}
+
+double Plan::roundWeight(double kg) const
+{
+    return Planning::roundToStep(kg, Planning::weightStep());
 }
 
 QVariantMap Plan::planReport(const QVariantMap &p) const

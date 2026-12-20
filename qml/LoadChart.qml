@@ -10,7 +10,9 @@ import Trainingsplaner
 // the first week done to the last target. Below, the reps of K1-7: the
 // target as bars in the colour of the week's load (h / m / g), done as
 // dots, and the TMK's K1-7 a week for the athlete's age as a dashed
-// reference line. Lowered weeks are shaded, today is marked.
+// reference line. Lowered weeks are shaded, today is marked. Another MAZ
+// or the RO can lie beside them in blue. A double click on a week asks for
+// its target.
 Item {
     id: chart
 
@@ -23,6 +25,19 @@ Item {
     readonly property color mhgColor: "#0f766e"
     readonly property var loadColor: ({ h: "#5b6b7f", m: "#9aa8b8", g: "#d5dde6" })
     readonly property color normColor: "#7c3aed"
+    // Another MAZ or the RO beside it (course.compare)
+    readonly property color compareColor: "#2563eb"
+    readonly property var compare: course.compare || null
+    // A line from the BW to the MHG of each week, for the target and the Ist
+    property bool connected: false
+    onConnectedChanged: canvas.requestPaint()
+    // A week double-clicked: where in the weights (in the chart's unit),
+    // 0 below them
+    property bool editable: false
+    signal weekActivated(int index, real weight)
+    // The weights' range, as drawn last
+    property real lowest: 0
+    property real highest: 100
     // The RTK's intensity band of the exercise, {has, low, high, ...}, in %
     property var band: ({})
     readonly property color bandColor: "#16a34a"
@@ -98,7 +113,8 @@ Item {
 
             // Range of the weights: all values and the ideal lines
             let lo = Infinity, hi = -Infinity
-            for (const set of [c.target, c.actual, c.planned])
+            const sets = [c.target, c.actual, c.planned].concat(c.compare ? [c.compare] : [])
+            for (const set of sets)
                 for (const k of ["mhg", "bw"])
                     for (const v of set[k])
                         if (v !== undefined && v !== null) {
@@ -116,10 +132,12 @@ Item {
             const step = 5
             lo = Math.floor((lo - 3) / step) * step
             hi = Math.ceil((hi + 3) / step) * step
+            chart.lowest = lo
+            chart.highest = hi
             const yTop = v => chart.topTop + chart.topHeight * (1 - (v - lo) / (hi - lo))
 
             let whMax = 0
-            for (const set of [c.target, c.actual, c.planned])
+            for (const set of sets)
                 for (const v of set.wh)
                     if (v)
                         whMax = Math.max(whMax, v)
@@ -239,6 +257,21 @@ Item {
                 }
             }
 
+            // The reps compared: a short line across the week
+            if (c.compare) {
+                ctx.strokeStyle = chart.compareColor
+                ctx.lineWidth = 2
+                for (let i = 0; i < n; ++i) {
+                    const v = c.compare.wh[i]
+                    if (!v)
+                        continue
+                    ctx.beginPath()
+                    ctx.moveTo(chart.xAt(i) - barW / 2 - 2, yBottom(v))
+                    ctx.lineTo(chart.xAt(i) + barW / 2 + 2, yBottom(v))
+                    ctx.stroke()
+                }
+            }
+
             // The TMK's K1-7 a week, a step where the age changes; its
             // number at the right end
             if (chart.hasNorm) {
@@ -309,6 +342,27 @@ Item {
                 }
                 ctx.restore()
             }
+            if (c.compare) {
+                line(c.compare.mhg, chart.compareColor, 1.4, [3, 3], 2, false)
+                line(c.compare.bw, chart.compareColor, 1.4, [], 2, false)
+            }
+            if (chart.connected) {
+                ctx.save()
+                ctx.strokeStyle = chart.s.text_muted
+                ctx.lineWidth = 1
+                for (const [set, dash] of [[c.target, [3, 2]], [c.actual, []]]) {
+                    ctx.setLineDash(dash)
+                    for (let i = 0; i < n; ++i) {
+                        if (!set.bw[i] || !set.mhg[i])
+                            continue
+                        ctx.beginPath()
+                        ctx.moveTo(chart.xAt(i), yTop(set.bw[i]))
+                        ctx.lineTo(chart.xAt(i), yTop(set.mhg[i]))
+                        ctx.stroke()
+                    }
+                }
+                ctx.restore()
+            }
             for (const [key, color] of [["mhg", chart.mhgColor], ["bw", chart.bwColor]]) {
                 const id = chart.ideal(key)
                 if (id) {
@@ -344,6 +398,13 @@ Item {
             chart.hoverIndex = mouse.x >= chart.plotLeft && i >= 0 && i < chart.count ? i : -1
         }
         onExited: chart.hoverIndex = -1
+        onDoubleClicked: (mouse) => {
+            const i = Math.floor((mouse.x - chart.plotLeft) / chart.slot)
+            if (!chart.editable || mouse.x < chart.plotLeft || i < 0 || i >= chart.count)
+                return
+            const part = 1 - (mouse.y - chart.topTop) / chart.topHeight
+            chart.weekActivated(i, part >= 0 && part <= 1 ? chart.lowest + part * (chart.highest - chart.lowest) : 0)
+        }
     }
     Rectangle {
         visible: chart.hoverIndex >= 0
@@ -374,6 +435,8 @@ Item {
                        + "\nMHG  Ziel " + v(c.target.mhg[i]) + u + " · Ist " + v(c.actual.mhg[i]) + u + " · Plan " + v(c.planned.mhg[i]) + u
                        + "\nWH K1-7  Ziel " + v(c.target.wh[i]) + " · Ist " + v(c.actual.wh[i]) + " · Plan " + v(c.planned.wh[i])
                        + (c.norm && c.norm[i] ? " · TMK " + c.norm[i] : "")
+                       + (c.compare ? "\n" + c.compare.name + ":  BW " + v(c.compare.bw[i]) + u + " · MHG " + v(c.compare.mhg[i]) + u
+                                      + " · WH K1-7 " + v(c.compare.wh[i]) : "")
             }
         }
     }

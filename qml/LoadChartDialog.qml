@@ -7,6 +7,7 @@ import Trainingsplaner
 // "Belastungsverlauf": one exercise's weight and the reps of K1-7 over the
 // weeks of the athlete's MAZ (or twelve weeks around a week), against the
 // ITP's targets, with an ideal line and the table of the same numbers.
+// Beside them another MAZ or the RO; a double click enters a target.
 // Opened from the week, the ITP and Analyse.
 AppDialog {
     id: dialog
@@ -20,6 +21,9 @@ AppDialog {
     readonly property var mazChoices: athleteId !== "" ? (Plan.mazList, Plan.mazForAthlete(athleteId)) : []
     readonly property var maz: mazId !== "" ? Plan.maz(mazId) : null
     property var course: ({})
+    // The MAZ compared with, "" none; from its RO, ITP or Ist
+    property string compareMaz
+    property string compareBasis: "R"
 
     function show(a, m, maz, ex) {
         athleteId = a
@@ -32,6 +36,8 @@ AppDialog {
                     id = z.id
         }
         mazId = id
+        if (!mazChoices.some(z => z.id === compareMaz))
+            compareMaz = ""
         if (mazId === "")
             reference = "kg"
         open()
@@ -42,7 +48,19 @@ AppDialog {
         if (!opened && !visible)
             return
         course = Plan.loadCourse(athleteId, mazId, Store.addWeeks(monday, -8), 12, exercise,
-                                 mazId !== "" ? reference : "kg")
+                                 mazId !== "" ? reference : "kg", compareMaz, compareBasis)
+    }
+    onCompareMazChanged: reload()
+    onCompareBasisChanged: reload()
+
+    // The target of a week, double-clicked: the weight clicked goes to BW
+    // or MHG, whichever is nearer in that week
+    function editTarget(index, weight) {
+        const monday = course.mondays[index]
+        const now = Plan.itpForWeek(athleteId, monday, exercise)
+        const kg = weight > 0 ? Plan.roundWeight(course.unit === "%" ? weight * course.reference / 100 : weight) : 0
+        const toMhg = kg > 0 && now.bw > 0 && Math.abs(kg - now.mhg) < Math.abs(kg - now.bw)
+        targetDialog.show(monday, now, kg > 0 && !toMhg ? kg : 0, kg > 0 && toMhg ? kg : 0)
     }
     onMazIdChanged: reload()
     onExerciseChanged: reload()
@@ -140,6 +158,45 @@ AppDialog {
                 onToggled: if (checked) dialog.reference = "wk"
             }
             Item { Layout.fillWidth: true }
+        }
+        // Beside it another MAZ, or the RO of this one
+        RowLayout {
+            Layout.fillWidth: true
+            spacing: 8
+            Label { text: "Vergleich:" }
+            ValueComboBox {
+                objectName: "compareBox"
+                implicitWidth: 260
+                model: [{ id: "", displayName: "kein Vergleich" }].concat(dialog.mazChoices)
+                value: dialog.compareMaz
+                onChosen: (v) => dialog.compareMaz = v
+            }
+            Repeater {
+                model: [["R", "RO"], ["T", "ITP"], ["I", "Ist"]]
+                RadioButton {
+                    required property var modelData
+                    objectName: "compare" + modelData[0]
+                    text: modelData[1]
+                    enabled: dialog.compareMaz !== ""
+                    checked: dialog.compareBasis === modelData[0]
+                    onToggled: if (checked) dialog.compareBasis = modelData[0]
+                }
+            }
+            ToolSeparator {}
+            CheckBox {
+                id: connectBox
+                objectName: "connectBox"
+                text: "BW – MHG verbinden"
+            }
+            Item { Layout.fillWidth: true }
+            IconButton {
+                objectName: "chartUndo"
+                readonly property string label: (Plan.undoRevision, Plan.undoLabel(dialog.athleteId))
+                iconName: "undo-2"
+                enabled: label !== ""
+                toolTip: "Rückgängig: " + label + " (Strg+Z)"
+                onClicked: Plan.undo(dialog.athleteId)
+            }
             CheckBox {
                 id: tableBox
                 objectName: "tableBox"
@@ -154,6 +211,9 @@ AppDialog {
             Layout.fillHeight: true
             Layout.minimumHeight: 320
             course: dialog.course
+            connected: connectBox.checked
+            editable: dialog.athleteId !== ""
+            onWeekActivated: (index, weight) => dialog.editTarget(index, weight)
             // The RTK's intensity band, while the weights are in % of the target
             band: dialog.reference === "ziel" && dialog.course.unit === "%" ? Plan.intensityBand(dialog.exercise) : ({})
         }
@@ -175,10 +235,14 @@ AppDialog {
                 ].concat(chart.hasNorm ? [{ text: "Richtwert WH K1-7 je Woche (TMK 2018, im Mittel)",
                                             color: chart.normColor, style: "dash" }] : [])
                  .concat(chart.band && chart.band.has ? [{ text: chart.band.text, color: chart.bandColor, style: "bar" }] : [])
+                 .concat(chart.compare ? [{ text: chart.compare.name + ": BW", color: chart.compareColor, style: "solid" },
+                                          { text: "MHG", color: chart.compareColor, style: "dash" }] : [])
+                 .concat(chart.editable ? [{ text: "Doppelklick auf eine Woche: Ziel eintragen", style: "" }] : [])
                 Row {
                     required property var modelData
                     spacing: 6
                     Canvas {
+                        visible: modelData.style !== ""
                         width: 26
                         height: 12
                         onPaint: {
@@ -221,6 +285,69 @@ AppDialog {
             request: dialog.course
             build: (c) => c.report || {}
             emptyText: "Keine Wochen."
+        }
+    }
+
+    Shortcut {
+        sequences: [StandardKey.Undo]
+        enabled: dialog.visible && dialog.level === DialogStack.open && Plan.undoLabel(dialog.athleteId) !== ""
+        onActivated: Plan.undo(dialog.athleteId)
+    }
+
+    // The ITP's target of one week, as its three cells in the grid
+    AppDialog {
+        id: targetDialog
+        objectName: "targetDialog"
+        property string monday
+        standardButtons: Dialog.Ok | Dialog.Cancel
+        title: "Ziel TÜ " + dialog.exercise + ", Woche " + Store.weekLabel(monday)
+
+        // now: the target there is; bw, mhg: what was clicked, 0 nothing
+        function show(week, now, bw, mhg) {
+            monday = week
+            whField.text = now.wh > 0 ? now.wh : ""
+            mhgField.text = mhg > 0 ? Store.kgText(mhg) : now.mhgText
+            bwField.text = bw > 0 ? Store.kgText(bw) : now.bwText
+            open()
+            const field = mhg > 0 ? mhgField : bw > 0 ? bwField : whField
+            field.forceActiveFocus()
+            field.selectAll()
+        }
+        onAccepted: Plan.setWeekTarget({ owner: dialog.athleteId, monday: monday, exercise: dialog.exercise,
+                                         wh: parseInt(whField.text) || 0, mhg: Store.kgValue(mhgField.text),
+                                         bw: Store.kgValue(bwField.text) })
+
+        GridLayout {
+            columns: 3
+            columnSpacing: 8
+            rowSpacing: 8
+            Label { text: "WH" }
+            TextField {
+                id: whField
+                objectName: "targetWh"
+                implicitWidth: 70
+                horizontalAlignment: TextInput.AlignHCenter
+                validator: IntValidator { bottom: 0; top: 9999 }
+            }
+            Label { text: "Wiederholungen der Übung" }
+            Label { text: "MHG" }
+            TextField {
+                id: mhgField
+                objectName: "targetMhg"
+                implicitWidth: 70
+                horizontalAlignment: TextInput.AlignHCenter
+                validator: KgValidator {}
+            }
+            Label { text: "kg" }
+            Label { text: "BW" }
+            TextField {
+                id: bwField
+                objectName: "targetBw"
+                implicitWidth: 70
+                horizontalAlignment: TextInput.AlignHCenter
+                validator: KgValidator {}
+            }
+            Label { text: "kg" }
         }
     }
 }

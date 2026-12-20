@@ -89,8 +89,18 @@ public:
     // "wk" the weights are in % of the athlete's MAZ target or of the
     // result the MAZ started from. todayIndex: the week of today, -1
     // outside. report: the same numbers as a table.
+    // With compareMaz the weeks of that MAZ beside them, its first week at
+    // the first: compare {mhg, bw, wh, name}, from compareBasis "R" (its
+    // RO, in the athlete's kg), "T" (the ITP) or "I" (Ist).
     Q_INVOKABLE QVariantMap loadCourse(const QString &athleteId, const QString &mazId, const QString &fromMonday,
-                                       int weeks, int exercise, const QString &reference) const;
+                                       int weeks, int exercise, const QString &reference,
+                                       const QString &compareMaz = QString(),
+                                       const QString &compareBasis = QString()) const;
+    // A week's target of one exercise in an owner's plan, as one step to
+    // undo: {owner, monday, exercise, wh, mhg, bw}. BW's reps and sets stay.
+    Q_INVOKABLE bool setWeekTarget(const QVariantMap &p);
+    // kg rounded to the weight step of the settings (2.5 or 1 kg)
+    Q_INVOKABLE double roundWeight(double kg) const;
 
     // Planned weight steps per week: [{monday, label, text, wh, mhg, bw}]
     Q_INVOKABLE QVariantList plannedSteps(const QString &owner, int exercise, const QString &fromMonday,
