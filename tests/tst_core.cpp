@@ -1205,6 +1205,18 @@ void TestCore::printWithAllOptions()
     QCOMPARE(WeekReport::Options().pageLayout().pageSize().id(), QPageSize::A4);
     const QString path = m_dir.filePath(QStringLiteral("all.pdf"));
     QVERIFY(WeekReport::writePdf(path, w, {QStringLiteral("T"), QStringLiteral("V"), QStringLiteral("A B"), 3}, o));
+    // One that cannot be written says so, and leaves the older file alone
+    QVERIFY(!WeekReport::writePdf(m_dir.filePath(QStringLiteral("fehlt/w.pdf")), w, {}, o));
+    const auto content = [&path] {
+        QFile f(path);
+        return f.open(QIODevice::ReadOnly) ? f.readAll() : QByteArray();
+    };
+    const QByteArray older = content();
+    QVERIFY(older.startsWith("%PDF") && older.trimmed().endsWith("%%EOF"));
+    QVERIFY(QFile::setPermissions(path, QFileDevice::ReadOwner));
+    QVERIFY(!WeekReport::writePdf(path, w, {}, o));
+    QVERIFY(QFile::setPermissions(path, QFileDevice::ReadOwner | QFileDevice::WriteOwner));
+    QCOMPARE(content(), older);
     QVERIFY(QFileInfo(path).size() > 1000);
 }
 

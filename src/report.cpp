@@ -3,6 +3,8 @@
 #include <QFontMetricsF>
 #include <QPagedPaintDevice>
 #include <QPainter>
+#include <QPdfWriter>
+#include <QSaveFile>
 
 namespace Report {
 
@@ -325,6 +327,24 @@ void paint(QPagedPaintDevice *device, const Document &d)
         else
             p.table(b.rows);
     }
+}
+
+bool savePdf(const QString &path, const std::function<void(QPdfWriter &)> &paint, QString *error)
+{
+    QSaveFile file(path);
+    bool ok = file.open(QIODevice::WriteOnly);
+    if (ok) {
+        {
+            QPdfWriter writer(&file);
+            writer.setResolution(300);
+            writer.setCreator(QStringLiteral("Trainingsplaner"));
+            paint(writer);
+        }
+        ok = file.size() > 0 && file.commit();
+    }
+    if (!ok && error)
+        *error = file.errorString();
+    return ok;
 }
 
 } // namespace Report

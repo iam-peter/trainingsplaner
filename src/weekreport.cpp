@@ -1,6 +1,7 @@
 #include "weekreport.h"
 
 #include "planning.h"
+#include "report.h"
 
 #include <QFontMetricsF>
 #include <QLocale>
@@ -8,8 +9,6 @@
 #include <QPageLayout>
 #include <QPainter>
 #include <QPdfWriter>
-
-#include <functional>
 
 namespace {
 
@@ -503,13 +502,11 @@ void render(QPagedPaintDevice *device, const Week &week, const Header &header, c
 
 bool writePdf(const QString &path, const Week &week, const Header &header, const Options &options)
 {
-    QPdfWriter writer(path);
-    writer.setResolution(300);
-    writer.setTitle(QStringLiteral("Wochenplan %1 %2").arg(header.athleteName, Weeks::label(week.monday)));
-    writer.setCreator(QStringLiteral("Trainingsplaner"));
-    writer.setPageLayout(options.pageLayout());
-    render(&writer, week, header, options);
-    return true;
+    return Report::savePdf(path, [&](QPdfWriter &writer) {
+        writer.setTitle(QStringLiteral("Wochenplan %1 %2").arg(header.athleteName, Weeks::label(week.monday)));
+        writer.setPageLayout(options.pageLayout());
+        render(&writer, week, header, options);
+    });
 }
 
 } // namespace WeekReport

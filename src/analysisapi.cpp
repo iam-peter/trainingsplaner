@@ -11,7 +11,6 @@
 
 #include <QClipboard>
 #include <QDesktopServices>
-#include <QFile>
 #include <QGuiApplication>
 #include <QLocale>
 #include <QPageLayout>
@@ -20,6 +19,7 @@
 
 #include <QPrintDialog>
 #include <QPrinter>
+#include <QSaveFile>
 
 #include <algorithm>
 #include <cmath>
@@ -1212,16 +1212,17 @@ QString AnalysisApi::saveReport(const QVariantMap &report, const QUrl &file) con
         return QStringLiteral("Kein Dateiname angegeben.");
     const Report::Document doc = Report::fromVariant(report);
     if (path.endsWith(QLatin1String(".csv"), Qt::CaseInsensitive)) {
-        QFile out(path);
-        if (!out.open(QIODevice::WriteOnly | QIODevice::Truncate) || out.write(Report::toCsv(doc)) < 0)
+        QSaveFile out(path);
+        if (!out.open(QIODevice::WriteOnly) || out.write(Report::toCsv(doc)) < 0 || !out.commit())
             return QStringLiteral("Die Datei kann nicht geschrieben werden: ") + out.errorString();
     } else {
-        QPdfWriter writer(path);
-        writer.setResolution(300);
-        writer.setTitle(doc.title);
-        writer.setCreator(QStringLiteral("Trainingsplaner"));
-        writer.setPageLayout(reportLayout());
-        Report::paint(&writer, doc);
+        QString error;
+        if (!Report::savePdf(path, [&doc](QPdfWriter &writer) {
+                writer.setTitle(doc.title);
+                writer.setPageLayout(reportLayout());
+                Report::paint(&writer, doc);
+            }, &error))
+            return QStringLiteral("Die Datei kann nicht geschrieben werden: ") + error;
     }
     QDesktopServices::openUrl(file);
     return QString();

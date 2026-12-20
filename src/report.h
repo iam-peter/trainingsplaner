@@ -4,7 +4,10 @@
 #include <QString>
 #include <QVariant>
 
+#include <functional>
+
 class QPagedPaintDevice;
+class QPdfWriter;
 
 // An analysis report as the program shows, prints and saves it: a title,
 // then headings, notes and tables one below the other. The analyses build
@@ -66,5 +69,10 @@ QByteArray toCsv(const Document &d);
 // table wider than the page is drawn smaller; a long one goes on over the
 // next page, its header row repeated there.
 void paint(QPagedPaintDevice *device, const Document &d);
+
+// Writes a PDF with what paint draws, which also sets its layout and title.
+// Only a complete one takes the place of a file already there; false, with
+// the reason, when that fails (no room, the file open in a viewer).
+bool savePdf(const QString &path, const std::function<void(QPdfWriter &)> &paint, QString *error = nullptr);
 
 } // namespace Report
