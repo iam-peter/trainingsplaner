@@ -407,6 +407,17 @@ bool insertSession(const QString &athleteId, const QDate &monday, Variant varian
 
 namespace Database {
 
+bool commit()
+{
+    QSqlDatabase d = db();
+    if (d.commit())
+        return true;
+    g_lastError = d.lastError().text();
+    qWarning("SQL error: %s (commit)", qPrintable(g_lastError));
+    d.rollback();
+    return false;
+}
+
 QString lastError()
 {
     return g_lastError;
@@ -583,7 +594,7 @@ bool removeAthlete(const QString &id)
             return false;
         }
     }
-    return d.commit();
+    return commit();
 }
 
 namespace {
@@ -699,7 +710,7 @@ bool replaceInfoRecordsBetween(const QString &athleteId, const QStringList &arts
             return false;
         }
     }
-    return d.commit();
+    return commit();
 }
 
 bool saveInfoRecord(const InfoRecord &r)
@@ -767,7 +778,7 @@ bool replaceInfoRecords(const QString &athleteId, const QString &art,
             return false;
         }
     }
-    return d.commit();
+    return commit();
 }
 
 QStringList infoValues(const QString &art)
@@ -931,7 +942,7 @@ bool setAttribute(const QString &athleteId, const QString &art, const QString &v
         d.rollback();
         return false;
     }
-    return d.commit();
+    return commit();
 }
 
 bool deleteRows(const QString &table, const QString &where, const QVariantList &binds,
@@ -1063,7 +1074,7 @@ bool saveSession(const QString &athleteId, const QDate &monday, Variant variant,
         d.rollback();
         return false;
     }
-    return d.commit();
+    return commit();
 }
 
 bool removeSession(const QString &athleteId, const QDate &monday, Variant variant, int day,
@@ -1080,7 +1091,7 @@ bool removeSession(const QString &athleteId, const QDate &monday, Variant varian
             return false;
         }
     }
-    return d.commit();
+    return commit();
 }
 
 bool saveWeekNote(const QString &athleteId, const QDate &monday, Variant variant,
@@ -1106,7 +1117,7 @@ bool saveWeekNote(const QString &athleteId, const QDate &monday, Variant variant
         d.rollback();
         return false;
     }
-    return d.commit();
+    return commit();
 }
 
 int copyWeek(const QString &fromAthlete, const QDate &fromMonday, Variant fromVariant,
@@ -1142,7 +1153,7 @@ bool replaceSessions(const QString &toAthlete, const QDate &toMonday, Variant to
             return false;
         }
     }
-    return d.commit();
+    return commit();
 }
 
 } // namespace Database

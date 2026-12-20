@@ -286,12 +286,29 @@ Page {
     // elsewhere (an import, undo) must not write the old note back
     property bool noteDirty: false
 
+    // Notes that could not be stored, with their week: tried again with
+    // every save, and back in the field when their week shows again
+    property var unsavedNotes: []
+    property string noteError: ""
+
+    // False, with the reason in noteError, when a note cannot be stored
     function saveNote() {
-        if (noteOwner === null || !noteDirty)
-            return
-        noteDirty = false
-        Store.saveWeekNote(noteOwner.athleteId, noteOwner.monday, noteOwner.variant,
-                           noteField.text, injuredBox.checked)
+        if (noteOwner !== null && noteDirty) {
+            const owner = noteOwner
+            unsavedNotes = unsavedNotes.filter(n => !isNoteOf(n, owner.athleteId, owner.monday, owner.variant))
+                                       .concat([{ athleteId: owner.athleteId, monday: owner.monday, variant: owner.variant,
+                                                  note: noteField.text, injured: injuredBox.checked }])
+            noteDirty = false
+        }
+        if (unsavedNotes.length === 0)
+            return true
+        unsavedNotes = unsavedNotes.filter(n => !Store.saveWeekNote(n.athleteId, n.monday, n.variant, n.note, n.injured))
+        noteError = unsavedNotes.length === 0 ? "" : "Bemerkung zur Woche "
+                    + unsavedNotes.map(n => Store.weekLabel(n.monday)).join(", ") + ": " + Store.saveError()
+        return unsavedNotes.length === 0
+    }
+    function isNoteOf(n, a, m, v) {
+        return n.athleteId === a && n.monday === m && n.variant === v
     }
 
     function reload() {
@@ -322,8 +339,10 @@ Page {
                 ++counts[s.number]
         }
         usualNumber = counts[2] > counts[1] && counts[2] >= counts[3] ? 2 : counts[3] > counts[1] ? 3 : 1
-        noteField.text = weekData.note
-        injuredBox.checked = weekData.injured
+        // A note of this week that could not be stored stays as typed
+        const kept = unsavedNotes.find(n => isNoteOf(n, athleteId, monday, variant))
+        noteField.text = kept ? kept.note : weekData.note
+        injuredBox.checked = kept ? kept.injured : weekData.injured
         noteDirty = false
         noteOwner = { athleteId: athleteId, monday: monday, variant: variant }
     }
@@ -530,8 +549,11 @@ Page {
     }
 
     function closePanel() {
-        return sessionEditor.close() && exerciseEditor.close()
+        const saved = saveNote()
+        return sessionEditor.close() && exerciseEditor.close() && saved
     }
+    // Something could not be stored, for a reason outside of the fields
+    readonly property bool saveFailed: noteError !== "" || sessionEditor.saveFailed || exerciseEditor.saveFailed
 
     // Saves what the panel holds, which stays open: before the grid, the
     // menu or undo change the week, which the panel would otherwise write
@@ -585,6 +607,9 @@ Page {
                 page.stale = true
         }
         function onAthletesChanged() {
+            page.unsavedNotes = page.unsavedNotes.filter(n => Store.athletes.some(a => a.id === n.athleteId))
+            if (page.unsavedNotes.length === 0)
+                page.noteError = ""
             if (page.athleteId !== "" && !Store.athletes.some(a => a.id === page.athleteId)) {
                 page.noteOwner = null
                 if (page.choosesAthlete)
@@ -1172,6 +1197,15 @@ Page {
                     ToolTip.text: ["WH", "MHG", "BW", "SG/ANZ"].map(t => Glossary.explain(t)).join("\n")
                 }
 
+                Label {
+                    objectName: "noteError"
+                    visible: page.noteError !== ""
+                    Layout.fillWidth: true
+                    wrapMode: Text.Wrap
+                    text: page.noteError
+                    color: Styles.TokenInterface.semantics.danger_default
+                }
+
                 RowLayout {
                     Layout.fillWidth: true
                     // Only as high as its content: the note's fillHeight would
@@ -1224,6 +1258,7 @@ Page {
                         Layout.preferredHeight: 56
                         TextArea {
                             id: noteField
+                            objectName: "weekNote"
                             wrapMode: TextEdit.Wrap
                             placeholderText: "Bemerkung zur Woche"
                             onTextChanged: if (activeFocus) page.noteDirty = true

@@ -21,6 +21,9 @@ FocusScope {
     property bool dirty: false
     property bool saving: false
     property bool floating: false
+    // Why the last save failed, "" when it did not; the edits stay
+    property string error: ""
+    readonly property bool saveFailed: error !== ""
     property bool valid: false
     property var weekStats: ({})
     // Last week and the ITP's targets (Store.weekContext)
@@ -84,6 +87,7 @@ FocusScope {
         initial = {}
         for (const r of data.rows)
             addRow(r, false)
+        error = ""
         dirty = false
         recalc()
     }
@@ -147,14 +151,20 @@ FocusScope {
         recalcTimer.restart()
     }
 
+    // False, with the reason in error, when it cannot be stored
     function save() {
         if (!opened)
             return true
         if (dirty && valid) {
             saving = true
-            Store.saveExerciseWeek(athleteId, monday, variant, exercise, collect())
+            const saved = Store.saveExerciseWeek(athleteId, monday, variant, exercise, collect())
             saving = false
+            if (!saved) {
+                error = Store.saveError()
+                return false
+            }
         }
+        error = ""
         dirty = false
         return true
     }
@@ -377,6 +387,15 @@ FocusScope {
                     onClicked: editor.addNewRow()
                 }
             }
+        }
+
+        Label {
+            objectName: "errorLabel"
+            visible: editor.error !== ""
+            Layout.fillWidth: true
+            wrapMode: Text.Wrap
+            text: editor.error
+            color: Styles.TokenInterface.semantics.danger_default
         }
 
         // The exercise's week: its figures, last week and the ITP

@@ -1,5 +1,6 @@
 #include "rtk.h"
 
+#include "database.h"
 #include "planning.h"
 
 #include <QFile>
@@ -109,7 +110,7 @@ bool fillRo(const QString &mazId, const QString &key)
         db.rollback();
         return false;
     }
-    return db.commit();
+    return Database::commit();
 }
 
 IntensityBand intensityBand(int exercise)

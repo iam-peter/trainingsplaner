@@ -31,6 +31,9 @@ FocusScope {
 
     // Why the session cannot be saved yet, "" when it can
     property string error: ""
+    // The program could not store it (the file is locked, the disk full):
+    // nothing the user can put right in the fields
+    property bool saveFailed: false
 
     // Initial entry data by uid; the ListModel only holds the uids so that
     // moving or removing rows keeps the other editors intact.
@@ -86,6 +89,7 @@ FocusScope {
         noteField.text = s.note
         loading = false
         error = ""
+        saveFailed = false
         dirty = false
         recalc()
     }
@@ -127,6 +131,7 @@ FocusScope {
     function save() {
         if (!opened)
             return true
+        saveFailed = false
         // An impossible time is shown, not dropped
         if (!fromBox.valid || !toBox.valid) {
             error = "„" + (fromBox.valid ? toBox.text : fromBox.text) + "“ ist keine Uhrzeit."
@@ -139,7 +144,7 @@ FocusScope {
         error = ""
         if (dirty) {
             saving = true
-            Store.saveSession(athleteId, monday, variant, {
+            const saved = Store.saveSession(athleteId, monday, variant, {
                 day: day,
                 number: number,
                 from: fromBox.time,
@@ -148,6 +153,11 @@ FocusScope {
                 entries: collect()
             })
             saving = false
+            if (!saved) {
+                error = Store.saveError()
+                saveFailed = true
+                return false
+            }
         }
         dirty = false
         exists = Store.session(athleteId, monday, variant, day, number).exists

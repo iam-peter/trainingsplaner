@@ -1113,6 +1113,11 @@ QVariantMap Store::session(const QString &athleteId, const QString &monday,
     return sessionToMap(s, false);
 }
 
+QString Store::saveError() const
+{
+    return QStringLiteral("Speichern fehlgeschlagen; die Änderungen stehen noch hier. (%1)").arg(Database::lastError());
+}
+
 bool Store::saveSession(const QString &athleteId, const QString &monday, const QString &variant,
                         const QVariantMap &session)
 {

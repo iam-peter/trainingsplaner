@@ -171,7 +171,7 @@ bool removeMaz(const QString &id)
         d.rollback();
         return false;
     }
-    return d.commit();
+    return Database::commit();
 }
 
 QList<MazAthlete> mazAthletes(const QString &mazId)
@@ -446,7 +446,7 @@ bool copyPlan(const QString &fromOwner, const QDate &fromMonday, const QString &
         d.rollback();
         return false;
     }
-    return d.commit();
+    return Database::commit();
 }
 
 int scaleTargets(const QString &owner, const QDate &fromMonday, const QDate &toMonday, const QList<int> &exercises,
@@ -482,7 +482,7 @@ int scaleTargets(const QString &owner, const QDate &fromMonday, const QDate &toM
         d.rollback();
         return -1;
     }
-    return d.commit() ? changed : -1;
+    return Database::commit() ? changed : -1;
 }
 
 QDate mainCompetitionWeek(const Maz &m, const QString &owner)
@@ -590,7 +590,7 @@ bool itpFromRo(const QString &mazId, const QString &athleteId, double weightStep
         d.rollback();
         return false;
     }
-    return d.commit();
+    return Database::commit();
 }
 
 QMap<QDate, Stats> actualWeekly(const QString &athleteId, Variant variant, int exercise,

@@ -318,7 +318,7 @@ bool ItpModel::writeWeek(int row, int *changed)
         }
         ++*changed;
     }
-    return db.commit();
+    return Database::commit();
 }
 
 double ItpModel::value(int row, int column) const

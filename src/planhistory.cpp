@@ -1,5 +1,7 @@
 #include "planhistory.h"
 
+#include "database.h"
+
 #include <QSqlDatabase>
 
 namespace {
@@ -78,7 +80,7 @@ bool PlanHistory::write(const QString &owner, const State &state)
         d.rollback();
         return false;
     }
-    return d.commit();
+    return Database::commit();
 }
 
 bool PlanHistory::change(const QString &owner, const QDate &from, const QDate &to, const QString &label,

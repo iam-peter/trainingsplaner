@@ -363,7 +363,28 @@ ApplicationWindow {
     // What the session panel and the forms hold is saved before the
     // program ends; when it cannot be (an impossible time, a missing
     // name), the program stays open on it
-    onClosing: (close) => close.accepted = saveAll()
+    onClosing: (close) => {
+        close.accepted = discardUnsaved || saveAll()
+        // Out of the user's hands: the program must still be able to end
+        if (!close.accepted && weekPage.saveFailed)
+            discardConfirm.open()
+    }
+    property bool discardUnsaved: false
+    AppDialog {
+        id: discardConfirm
+        objectName: "discardConfirm"
+        title: "Ohne Speichern beenden?"
+        standardButtons: Dialog.Yes | Dialog.No
+        Label {
+            width: 420
+            wrapMode: Text.Wrap
+            text: "Die Änderungen im Wochenplan lassen sich nicht speichern. Beim Beenden gehen sie verloren."
+        }
+        onAccepted: {
+            window.discardUnsaved = true
+            window.close()
+        }
+    }
 
     function showChange(change) {
         if (!change.athleteId)

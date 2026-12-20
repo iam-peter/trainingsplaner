@@ -13,6 +13,7 @@
 #include <QQmlContext>
 #include <QQmlEngine>
 #include <QQuickStyle>
+#include <QSqlQuery>
 #include <QTemporaryDir>
 #include <QtQml/qqmlextensionplugin.h>
 #include <QtQuickTest>
@@ -57,9 +58,18 @@ public slots:
     void qmlEngineAvailable(QQmlEngine *engine)
     {
         engine->rootContext()->setContextProperty(QStringLiteral("updateFixtures"), m_fixtures);
+        engine->rootContext()->setContextProperty(QStringLiteral("testDatabase"), this);
     }
 
     void cleanupTestCase() { Database::close(); }
+
+    // For the tests of failing saves (context property testDatabase): the
+    // open file refuses every write, as a locked one or a full disk does
+    void setReadOnly(bool on)
+    {
+        QSqlQuery q;
+        QVERIFY(q.exec(QStringLiteral("PRAGMA query_only = %1").arg(on ? 1 : 0)));
+    }
 
 private:
     void writeUpdateFixtures()

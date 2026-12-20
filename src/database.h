@@ -142,6 +142,12 @@ struct Deletion
 // Deletions logged from `since` on; all of them for an invalid time
 QList<Deletion> deletions(const QString &table, const QDateTime &since = {});
 
+// Ends the open transaction. One that cannot be committed (the file is
+// locked, the disk full) is rolled back: left open it would take in, and
+// lose, everything saved after it.
+bool commit();
+
+// Why the last write failed
 QString lastError();
 
 } // namespace Database
