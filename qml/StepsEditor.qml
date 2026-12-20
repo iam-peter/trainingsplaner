@@ -62,6 +62,9 @@ RowLayout {
     function parseNotation(text) {
         // A comma between the steps separates them; one in a weight
         // ("62,5/3/2") is its decimal comma. As Planning::parseStepsText.
+        // "62,50/3/2" can be either, and is refused
+        if (/(^|[\s;,])\d+,\d{2,}(?=\/)/.test(text))
+            return null
         const parts = text.replace(/(^|[\s;,])(\d+),(\d)(?=$|[\s;,\/])/g, "$1$2.$3").split(/[\s;,]+/).filter(x => x !== "")
         const list = []
         for (const part of parts) {

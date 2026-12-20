@@ -73,6 +73,9 @@ Item {
             const monday = Plan.mondayFromLabel("20/2028")
             compare(Plan.setPlannedSteps("test_tina", 3, monday, "80/3/2 85/3"), "")
             verify(Plan.setPlannedSteps("test_tina", 3, monday, "achtzig") !== "")
+            // 62.5 kg, or 62 and then 50: not guessed
+            for (const unclear of ["62,50/3/2", "82,25/3/2 85/2/1", "80/3/2 62,50/3/2", "70,80/3/2"])
+                verify(Plan.setPlannedSteps("test_tina", 3, monday, unclear) !== "", unclear)
             const rows = Plan.plannedSteps("test_tina", 3, monday, 2)
             compare(rows.length, 2)
             compare(rows[0].text, "80/3/2 85/3/1")

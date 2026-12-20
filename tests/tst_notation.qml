@@ -99,6 +99,9 @@ Item {
             compare(e.notation(), "62,5/3/2 70,5/2/2")
             // A comma between steps still separates them
             compare(e.parseNotation("70/3/2,82,5/1/2,90").map(s => s.kg), [70, 82.5, 90])
+            // Two digits after it can be either: refused
+            compare(e.parseNotation("62,50/3/2"), null)
+            compare(e.parseNotation("70/3/2 82,25/3/2"), null)
             // ↑ and ↓ stay on the 2.5 kg grid
             const field = findChild(e, "kg0")
             field.forceActiveFocus()

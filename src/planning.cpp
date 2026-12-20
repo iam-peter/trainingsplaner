@@ -686,6 +686,10 @@ QList<Step> parseStepsText(const QString &text, bool *ok)
     // A comma between the steps separates them; one in a weight ("62,5/3/2")
     // is its decimal comma. As in StepsEditor.qml.
     static const QRegularExpression decimal(QStringLiteral("(^|[\\s;,])(\\d+),(\\d)(?=$|[\\s;,/])"));
+    // "62,50/3/2" can be 62.5 kg or two steps: refused, not guessed
+    static const QRegularExpression unclear(QStringLiteral("(^|[\\s;,])\\d+,\\d{2,}(?=/)"));
+    if (unclear.match(text).hasMatch())
+        good = false;
     static const QRegularExpression separator(QStringLiteral("[\\s;,]+"));
     const QStringList parts = QString(text).replace(decimal, QStringLiteral("\\1\\2.\\3")).split(separator, Qt::SkipEmptyParts);
     for (const QString &p : parts) {

@@ -850,7 +850,7 @@ QString Plan::setPlannedSteps(const QString &owner, int exercise, const QString 
     bool ok = false;
     const QList<Step> steps = Planning::parseStepsText(text, &ok);
     if (!ok)
-        return QStringLiteral("Bitte Laststufen als kg/Wdh/Sätze eingeben, z.B. 80/3/2 85/3/2");
+        return QStringLiteral("Bitte Laststufen als kg/Wdh/Sätze eingeben, durch Leerzeichen getrennt, z.B. 80/3/2 82,5/3/2");
     const QDate m = isoDate(monday);
     if (!PlanHistory::instance().change(
             owner, m, m, QStringLiteral("Laststufen TÜ %1, Woche %2").arg(exercise).arg(label(m)), {m, exercise, true},
