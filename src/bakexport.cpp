@@ -282,11 +282,21 @@ QString exportText(const Filter &filter, Result *result)
             ++r.rows[t.name];
         }
 
-        // Deletions, unless the row exists again
+        // Deletions, unless the row exists again: also when it came back
+        // with an import and its time, so that the filter leaves it out
+        QSqlQuery live;
+        live.prepare(QStringLiteral("SELECT 1 FROM %1 WHERE %2 = ?")
+                         .arg(t.name, t.keys().join(QStringLiteral(" = ? AND "))));
+        const auto exists = [&live](const QStringList &key) {
+            for (int i = 0; i < key.size(); ++i)
+                live.bindValue(i, key[i]);
+            return live.exec() && live.next();
+        };
         if (filter.mode != Filter::AthleteWeeks && filter.mode != Filter::Maz) {
             const QDateTime since = filter.mode == Filter::ChangedSince ? filter.since : QDateTime();
             for (const Database::Deletion &d : Database::deletions(t.name, since)) {
-                if (d.key.size() != t.fileKeys.size() || liveKeys.contains(d.key.join(QChar(0x1f))))
+                if (d.key.size() != t.fileKeys.size() || liveKeys.contains(d.key.join(QChar(0x1f)))
+                    || exists(d.key))
                     continue;
                 const QString stamp = Database::stampText(d.stamp);
                 QVariantMap row;

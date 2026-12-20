@@ -70,6 +70,7 @@ private slots:
     void exportRoundTrip();
     void printLongSteps();
     void importLargeFile();
+    void exportRestored();
     void importNothingOfDeleted();
     void importKeepsDeletions();
     void exportOtherScripts();
@@ -1579,6 +1580,43 @@ void TestCore::importLargeFile()
     QVERIFY2(manyErrors[0].startsWith(QStringLiteral("Zeile 24001:")), qPrintable(manyErrors[0]));
     // Eight times the rows: eight times as long, not 64
     QVERIFY2(manyTime < 30 * fewTime, qPrintable(QStringLiteral("%1 ms, %2 ms").arg(fewTime / 1000000).arg(manyTime / 1000000)));
+}
+
+// A session deleted and then brought back from an older file is there: the
+// export of changes must not delete it elsewhere
+void TestCore::exportRestored()
+{
+    const QString first = Database::path();
+    Database::close();
+    QVERIFY(Database::open(m_dir.filePath(QStringLiteral("restored.sqlite"))));
+    Athlete a;
+    a.lastName = QStringLiteral("Wieder");
+    a.firstName = QStringLiteral("Da");
+    const QString id = Database::saveAthlete(a);
+    const QDate monday(2026, 3, 2);
+    Session s;
+    s.day = 1;
+    s.number = 1;
+    Entry e;
+    e.exercise = 3;
+    e.steps = {{50, 3, 2, 0}};
+    s.entries = {e};
+    QVERIFY(Database::saveSession(id, monday, Variant::Plan, s));
+    s.day = 2;
+    QVERIFY(Database::saveSession(id, monday, Variant::Plan, s));
+    const QString older = BakExport::exportText({BakExport::Filter::All, {}, {}, {}, {}});
+    QTest::qWait(1100); // timestamps have whole seconds
+    const QDateTime since = QDateTime::currentDateTime();
+    QVERIFY(Database::removeSession(id, monday, Variant::Plan, 1, 1));
+    QVERIFY(Database::removeSession(id, monday, Variant::Plan, 2, 1));
+    QVERIFY(BakImport::importText(older, true).ok);
+    QVERIFY(Database::removeSession(id, monday, Variant::Plan, 2, 1));
+    BakExport::Result r;
+    BakExport::exportText({BakExport::Filter::ChangedSince, since, {}, {}, {}}, &r);
+    QCOMPARE(r.deleted.value(QStringLiteral("sessions")), 1); // Tuesday's only
+    QCOMPARE(r.deleted.value(QStringLiteral("session_entries")), 1);
+    Database::close();
+    QVERIFY(Database::open(first));
 }
 
 // Newer rows of an athlete or a MAZ deleted here stay out as well: they
