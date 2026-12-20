@@ -1615,6 +1615,22 @@ void TestCore::exportRestored()
     BakExport::exportText({BakExport::Filter::ChangedSince, since, {}, {}, {}}, &r);
     QCOMPARE(r.deleted.value(QStringLiteral("sessions")), 1); // Tuesday's only
     QCOMPARE(r.deleted.value(QStringLiteral("session_entries")), 1);
+
+    // One athlete's weeks take along what was deleted in them
+    BakExport::Filter weeks;
+    weeks.mode = BakExport::Filter::AthleteWeeks;
+    weeks.athleteId = id;
+    weeks.fromMonday = weeks.toMonday = monday;
+    BakExport::exportText(weeks, &(r = {}));
+    QCOMPARE(r.rows.value(QStringLiteral("sessions")), 2);
+    QCOMPARE(r.deleted.value(QStringLiteral("sessions")), 1);
+    weeks.fromMonday = weeks.toMonday = monday.addDays(7);
+    BakExport::exportText(weeks, &(r = {}));
+    QCOMPARE(r.deleted.value(QStringLiteral("sessions")), 0);
+    weeks.fromMonday = weeks.toMonday = monday;
+    weeks.athleteId = QStringLiteral("andere");
+    BakExport::exportText(weeks, &(r = {}));
+    QCOMPARE(r.deleted.value(QStringLiteral("sessions")), 0);
     Database::close();
     QVERIFY(Database::open(first));
 }

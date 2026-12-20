@@ -202,6 +202,23 @@ void appendTotals(QStringList &lines, const QString &owner, const QString &monda
     }
 }
 
+// Whether a deleted row, of which only the key is left, was one of the
+// athlete's in the weeks, as whereFor selects the rows. An event's key
+// does not say whose it was: those are only in the other exports.
+bool inWeeks(const QVariantMap &key, const BakExport::Filter &f)
+{
+    const QString owner = key.value(key.contains(QStringLiteral("owner")) ? QStringLiteral("owner")
+                                                                          : QStringLiteral("athlete_id")).toString();
+    if (owner.isEmpty() || owner != f.athleteId)
+        return false;
+    for (const QString &c : {QStringLiteral("monday"), QStringLiteral("date")}) {
+        const QDate day = QDate::fromString(key.value(c).toString(), Qt::ISODate);
+        if (key.contains(c) && (day < f.fromMonday || day > f.toMonday.addDays(6)))
+            return false;
+    }
+    return true;
+}
+
 } // namespace
 
 namespace BakExport {
@@ -292,7 +309,7 @@ QString exportText(const Filter &filter, Result *result)
                 live.bindValue(i, key[i]);
             return live.exec() && live.next();
         };
-        if (filter.mode != Filter::AthleteWeeks && filter.mode != Filter::Maz) {
+        if (filter.mode != Filter::Maz) {
             const QDateTime since = filter.mode == Filter::ChangedSince ? filter.since : QDateTime();
             for (const Database::Deletion &d : Database::deletions(t.name, since)) {
                 if (d.key.size() != t.fileKeys.size() || liveKeys.contains(d.key.join(QChar(0x1f)))
@@ -302,6 +319,8 @@ QString exportText(const Filter &filter, Result *result)
                 QVariantMap row;
                 for (int i = 0; i < d.key.size(); ++i)
                     row.insert(t.keys().at(i), d.key[i]);
+                if (filter.mode == Filter::AthleteWeeks && !inWeeks(row, filter))
+                    continue;
                 complexWeek(row.value(QStringLiteral("owner")).toString(), row.value(QStringLiteral("monday")).toString(),
                             row.value(QStringLiteral("exercise")).toInt(), stamp);
                 // Only the key: the rest goes out as NULL

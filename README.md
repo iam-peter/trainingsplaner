@@ -107,7 +107,7 @@ and points to the download instead.
   the clipboard for a spreadsheet, *Speichern unter* saves a PDF or a CSV
   for Excel and LibreOffice.
 - **Data**: import and export in the old program's format (everything,
-  changes since a date including deletions, or one athlete's weeks).
+  changes since a date, or one athlete's weeks, including deletions).
 - **Print / PDF** of the week plan with the old print options (notation,
   figures, notes, empty lines, fonts, paper A4, A5 or A3, portrait or
   landscape, margins, logo), of the month, and of all analyses and charts,
