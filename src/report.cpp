@@ -4,6 +4,7 @@
 #include <QPagedPaintDevice>
 #include <QPainter>
 #include <QPdfWriter>
+#include <QRegularExpression>
 #include <QSaveFile>
 
 namespace Report {
@@ -138,6 +139,12 @@ QByteArray toCsv(const Document &d)
         q.replace(QLatin1Char('"'), QStringLiteral("\"\""));
         return QLatin1Char('"') + q + QLatin1Char('"');
     };
+    // Excel reads "3/2" (reps and sets) or week "1/2026" as a date and
+    // keeps only that; as a formula giving the text it stays
+    static const QRegularExpression dateLike(QStringLiteral("^\\d+\\s*[/-]\\s*\\d+(\\s*[/-]\\s*\\d+)?$"));
+    auto cellField = [&field](const QString &t) {
+        return dateLike.match(t.trimmed()).hasMatch() ? field(QStringLiteral("=\"%1\"").arg(t.trimmed())) : field(t);
+    };
     QStringList lines;
     if (!d.title.isEmpty())
         lines.append(field(d.title));
@@ -151,7 +158,7 @@ QByteArray toCsv(const Document &d)
             QStringList fields;
             fields.reserve(row.size());
             for (const Cell &c : row)
-                fields.append(field(c.text));
+                fields.append(cellField(c.text));
             lines.append(fields.join(QLatin1Char(';')));
         }
         lines.append(QString());

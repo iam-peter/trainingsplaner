@@ -1369,6 +1369,16 @@ void TestCore::reportRoundTripAndPdf()
     QCOMPARE(Report::toCsv(csv),
              QByteArray("\xEF\xBB\xBF") + QStringLiteral("Wettkämpfe\r\nSportler;KG\r\n\"Test; \"\"Tina\"\"\";64,5\r\n\r\n").toUtf8());
 
+    // What a spreadsheet would take for a date stays the text it is; a
+    // date, a number and a range with a dash stay as they are
+    Report::Document dates;
+    dates.table({Report::cells({QStringLiteral("3/2"), QStringLiteral("1/2026"), QStringLiteral("12-10"),
+                                QStringLiteral("07.03.2026"), QStringLiteral("-5,5"), QStringLiteral("5–7"),
+                                QStringLiteral("80 3/2")})});
+    QCOMPARE(Report::toCsv(dates),
+             QByteArray("\xEF\xBB\xBF") + QStringLiteral("\"=\"\"3/2\"\"\";\"=\"\"1/2026\"\"\";\"=\"\"12-10\"\"\";"
+                                                         "07.03.2026;-5,5;5–7;80 3/2\r\n\r\n").toUtf8());
+
     const QString path = m_dir.filePath(QStringLiteral("report.pdf"));
     {
         QPdfWriter writer(path);
