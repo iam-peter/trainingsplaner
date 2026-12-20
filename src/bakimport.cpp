@@ -5,6 +5,7 @@
 #include "tables.h"
 
 #include <QFile>
+#include <QHash>
 #include <QSet>
 #include <QSqlDatabase>
 #include <QSqlError>
@@ -433,6 +434,23 @@ Result importText(const QString &text, bool ignoreTimestamps)
     QSqlDatabase d = QSqlDatabase::database();
     d.transaction();
     const QList<Incoming> rows = convert(parsed, text.contains(Tables::fileMark()), r);
+
+    // When a row was deleted here, by its key as the log has it; a table's
+    // log is read once
+    QHash<QString, QHash<QString, QDateTime>> logs;
+    const auto deletedAt = [&logs](const QString &table, const QVariantList &key) {
+        auto log = logs.find(table);
+        if (log == logs.end()) {
+            log = logs.insert(table, {});
+            for (const Database::Deletion &d : Database::deletions(table))
+                log->insert(d.key.join(QChar(0x1f)), d.stamp);
+        }
+        QStringList parts;
+        for (const QVariant &k : key)
+            parts.append(k.toString());
+        return log->value(parts.join(QChar(0x1f)));
+    };
+    int stayDeleted = 0;
     for (const Incoming &row : rows) {
         const TableSpec *spec = row.spec;
         QVariantMap v = row.v;
@@ -476,6 +494,16 @@ Result importText(const QString &text, bool ignoreTimestamps)
             continue;
         }
 
+        // Deleted here since: the file is from before
+        if (!exists && !ignoreTimestamps) {
+            const QDateTime deleted = deletedAt(spec->name, key);
+            if (deleted.isValid() && (!incoming.isValid() || deleted >= incoming)) {
+                ++count.skipped;
+                ++stayDeleted;
+                continue;
+            }
+        }
+
         const QStringList columns = spec->stored();
         QStringList marks;
         for (int i = 0; i < columns.size(); ++i)
@@ -495,9 +523,14 @@ Result importText(const QString &text, bool ignoreTimestamps)
                 ++count.added;
         }
     }
-    r.ok = d.commit();
+    if (stayDeleted > 0)
+        r.notes.append((stayDeleted == 1 ? QStringLiteral("1 Eintrag der Datei wurde hier später gelöscht und bleibt gelöscht.")
+                                         : QStringLiteral("%1 Einträge der Datei wurden hier später gelöscht und bleiben gelöscht.")
+                                               .arg(stayDeleted))
+                       + QStringLiteral("\n„Zeitstempel nicht berücksichtigen“ beim Import holt sie zurück."));
+    r.ok = Database::commit();
     if (!r.ok)
-        r.errors.append(d.lastError().text());
+        r.errors.append(Database::lastError());
     return r;
 }
 

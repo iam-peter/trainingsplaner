@@ -547,7 +547,7 @@ ApplicationWindow {
                 font.bold: true
             }
             Label {
-                text: "Neuere Einträge im Programm bleiben erhalten."
+                text: "Neuere Einträge und Löschungen im Programm bleiben erhalten."
                 color: Styles.TokenInterface.semantics.text_muted
             }
             CheckBox {

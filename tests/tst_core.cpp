@@ -66,6 +66,7 @@ private slots:
     void nextWeight();
     void printWithAllOptions();
     void exportRoundTrip();
+    void importKeepsDeletions();
     void lineNotes();
     void calendarEvents();
     void reportRoundTripAndPdf();
@@ -1430,6 +1431,63 @@ void TestCore::exportRoundTrip()
     w = Database::loadWeek(id, monday, Variant::Plan);
     QCOMPARE(w.sessions.size(), 1);
     QCOMPARE(w.sessions[0].day, 1);
+
+    Database::close();
+    QVERIFY(Database::open(first));
+}
+
+// What was deleted here stays deleted when an older export comes in; a
+// change made after the deletion, or the import without timestamps,
+// brings it back
+void TestCore::importKeepsDeletions()
+{
+    const QString first = Database::path();
+    Database::close();
+    QVERIFY(Database::open(m_dir.filePath(QStringLiteral("deletions.sqlite"))));
+    Athlete a;
+    a.lastName = QStringLiteral("Weg");
+    a.firstName = QStringLiteral("Willi");
+    const QString id = Database::saveAthlete(a);
+    const QDate monday(2026, 3, 2);
+    Session s;
+    s.day = 1;
+    s.number = 1;
+    Entry e;
+    e.exercise = 3;
+    e.steps = {{50, 3, 2, 0}};
+    s.entries = {e};
+    QVERIFY(Database::saveSession(id, monday, Variant::Plan, s));
+    s.day = 2;
+    QVERIFY(Database::saveSession(id, monday, Variant::Plan, s));
+    const QString older = BakExport::exportText({BakExport::Filter::All, {}, {}, {}, {}});
+
+    QVERIFY(Database::removeSession(id, monday, Variant::Plan, 1, 1));
+    BakImport::Result r = BakImport::importText(older);
+    QVERIFY2(r.ok && r.errors.isEmpty(), qPrintable(r.summary()));
+    QCOMPARE(Database::loadWeek(id, monday, Variant::Plan).sessions.size(), 1);
+    QCOMPARE(r.tables.value(QStringLiteral("sessions")).added, 0);
+    QCOMPARE(r.tables.value(QStringLiteral("session_entries")).added, 0);
+    // The result says so: the session and its line
+    QVERIFY2(r.notes.join(QLatin1Char(' ')).contains(QStringLiteral("2 Einträge")), qPrintable(r.summary()));
+
+    // Changed elsewhere after the deletion: the newer state counts
+    const auto session = [&](const QString &stamp) {
+        return QStringLiteral("INSERT IGNORE INTO te VALUES (\"%1\",\"2026-03-02\",\"1\",\"1\",\"P\",\"N\",\"%2\",NOW(),"
+                              "\"u\",\"0\",NULL,NULL,\"\")\r\n").arg(id, stamp);
+    };
+    r = BakImport::importText(session(Database::stampText(Database::now().addSecs(3600))));
+    QCOMPARE(r.tables.value(QStringLiteral("sessions")).added, 1);
+    QVERIFY(r.notes.isEmpty());
+
+    // Deleted again; everything comes back when the file is to overwrite
+    QVERIFY(Database::removeSession(id, monday, Variant::Plan, 1, 1));
+    r = BakImport::importText(session(QString()));
+    QCOMPARE(r.tables.value(QStringLiteral("sessions")).added, 0); // no stamp: older than any
+    r = BakImport::importText(older, true);
+    QVERIFY(r.notes.isEmpty());
+    const Week w = Database::loadWeek(id, monday, Variant::Plan);
+    QCOMPARE(w.sessions.size(), 2);
+    QCOMPARE(w.sessions[0].entries.size(), 1);
 
     Database::close();
     QVERIFY(Database::open(first));

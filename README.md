@@ -144,7 +144,8 @@ What comes next: [docs/ROADMAP.md](docs/ROADMAP.md).
 Users of the older WinWoTA XP 2.61 can bring their data along: export it
 there ("Datenexport", option *komplett*, gives `winwotaxp.bak`), then use
 **Importieren** in the dumbbell menu here. The exercise numbers are the same. Rows are
-merged by key and timestamp, so importing again is safe. Exports go out in
+merged by key and timestamp, so importing again is safe: newer changes and
+deletions made here stay. Exports go out in
 the old program's form too; see [Old storage format](#old-storage-format).
 
 This is an independent project. It is not affiliated with, endorsed by or
