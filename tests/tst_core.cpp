@@ -69,6 +69,7 @@ private slots:
     void printWithAllOptions();
     void exportRoundTrip();
     void printLongSteps();
+    void printLongSessionNote();
     void printSummaryFits();
     void importLargeFile();
     void infoDecimals();
@@ -1587,6 +1588,33 @@ void TestCore::printSummaryFits()
         }
         QVERIFY(found);
     }
+}
+
+// A session's note longer than a line is printed whole
+void TestCore::printLongSessionNote()
+{
+    Week w;
+    w.monday = QDate(2026, 11, 9);
+    Session s;
+    s.day = 1;
+    s.number = 1;
+    QStringList words;
+    for (int i = 10; i < 70; ++i)
+        words.append(QStringLiteral("Wort%1").arg(i));
+    s.note = words.join(QLatin1Char(' '));
+    w.sessions = {s};
+    QBuffer buffer;
+    TextPage page(&buffer);
+    WeekReport::render(&page, w, {}, {});
+    QString printed;
+    for (const DrawnText &t : std::as_const(page.engine.texts)) {
+        if (!t.text.contains(QLatin1String("Wort")))
+            continue;
+        printed += t.text + QLatin1Char(' ');
+        QVERIFY2(t.rect.left() >= 0 && t.rect.right() <= page.width(), qPrintable(t.text));
+    }
+    for (const QString &word : std::as_const(words))
+        QVERIFY2(printed.contains(word), qPrintable(word));
 }
 
 // The time to read a file grows with its size, not with its square, and

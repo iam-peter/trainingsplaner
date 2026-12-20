@@ -180,8 +180,17 @@ void drawSession(Page &pg, const Options &o, const Session &s)
     double total = headH + o.blankPerSession * textH;
     for (const Entry &e : s.entries)
         total += rowHeight(e);
-    if (!s.note.isEmpty())
-        total += textH;
+    // The session's note in as many lines as it needs
+    const QString note = s.note.simplified();
+    const QFont noteFont = font(o.fontNormal - 0.5, false, true);
+    const int noteAlign = Qt::TextWordWrap | Qt::AlignVCenter | (o.sessionNoteCentered ? Qt::AlignHCenter : Qt::AlignLeft);
+    double noteH = 0;
+    if (!note.isEmpty()) {
+        p->setFont(noteFont);
+        const QRectF needed = p->boundingRect(QRectF(0, 0, W - pg.mm(3), pg.mm(1000)), Qt::TextWordWrap, note);
+        noteH = qMax(textH, needed.height() + pg.mm(2));
+        total += noteH;
+    }
     // Keep a small session together; a long one may break between rows.
     pg.ensure(qMin(total, headH + weightH * 3) + pg.mm(4));
 
@@ -275,16 +284,14 @@ void drawSession(Page &pg, const Options &o, const Session &s)
         drawRowGrid(pg.y, textH);
         pg.y += textH;
     }
-    if (!s.note.isEmpty()) {
-        pg.ensure(textH);
+    if (!note.isEmpty()) {
+        pg.ensure(noteH);
         const double top = pg.y;
         p->setPen(QPen(Qt::black, pg.mm(0.25)));
-        p->drawRect(QRectF(0, top, W, textH));
-        p->setFont(font(o.fontNormal - 0.5, false, true));
-        p->drawText(QRectF(pg.mm(1.5), top, W - pg.mm(3), textH),
-                    (o.sessionNoteCentered ? Qt::AlignHCenter : Qt::AlignLeft) | Qt::AlignVCenter,
-                    s.note.simplified());
-        pg.y += textH;
+        p->drawRect(QRectF(0, top, W, noteH));
+        p->setFont(noteFont);
+        p->drawText(QRectF(pg.mm(1.5), top, W - pg.mm(3), noteH), noteAlign, note);
+        pg.y += noteH;
     }
     pg.y += pg.mm(4);
 }
