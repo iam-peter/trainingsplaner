@@ -271,18 +271,30 @@ bool ItpModel::takeProposal(int row, int column)
                                           {monday, exercise}, [&] { return writeProposal(row, column, p); });
 }
 
+// Whether the BW's reps and sets differ from the RO's. One without any has
+// nothing to say about those of a BW that is the same already.
+bool ItpModel::otherCounts(int row, int column) const
+{
+    const QDate monday = m_from.addDays(7 * row);
+    const int exercise = exerciseOf(column);
+    const WeekTarget ro = m_ro.value({monday, exercise}), own = m_targets.value({monday, exercise});
+    if (ro.bwReps <= 0 && Steps::kgText(ro.bw) == Steps::kgText(own.bw))
+        return false;
+    return ro.bwReps != own.bwReps || ro.bwSets != own.bwSets;
+}
+
 bool ItpModel::writeProposal(int row, int column, const QString &p)
 {
+    // (asked before the new BW is written)
+    const bool counts = kindOf(column) == Bw && otherCounts(row, column);
     if (!setCell(index(row, column), p))
         return false;
-    if (kindOf(column) != Bw)
+    if (!counts)
         return true;
     const QDate monday = m_from.addDays(7 * row);
     const int exercise = exerciseOf(column);
     const WeekTarget ro = m_ro.value({monday, exercise});
     WeekTarget t = m_targets.value({monday, exercise});
-    if (t.bwReps == ro.bwReps && t.bwSets == ro.bwSets)
-        return true;
     t.bwReps = ro.bwReps;
     t.bwSets = ro.bwSets;
     if (!Planning::setTarget(m_owner, t))
@@ -312,10 +324,8 @@ bool ItpModel::writeWeek(int row, int *changed)
         if (p.isEmpty())
             continue;
         // The BW comes with its reps and sets, which the cell does not show
-        const std::pair<QDate, int> key{m_from.addDays(7 * row), exerciseOf(c)};
-        const WeekTarget ro = m_ro.value({key.first, key.second}), own = m_targets.value({key.first, key.second});
-        const bool sameCounts = kindOf(c) != Bw || (ro.bwReps == own.bwReps && ro.bwSets == own.bwSets);
-        if (sameCounts && p == data(index(row, c), Qt::DisplayRole).toString())
+        const bool counts = kindOf(c) == Bw && otherCounts(row, c);
+        if (!counts && p == data(index(row, c), Qt::DisplayRole).toString())
             continue;
         if (!writeProposal(row, c, p)) {
             db.rollback();

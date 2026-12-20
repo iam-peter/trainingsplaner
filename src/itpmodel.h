@@ -74,6 +74,7 @@ private:
     // What a cell is, for the undo step: "TÜ 1 BW, Woche 12/2027"
     QString cellLabel(int row, int column) const;
     bool setCell(const QModelIndex &index, const QString &text);
+    bool otherCounts(int row, int column) const;
     bool writeProposal(int row, int column, const QString &p);
     bool writeWeek(int row, int *changed);
     // The columns: per exercise WH, MHG and BW; per complex (K1..K7) its

@@ -127,6 +127,30 @@ Item {
             Plan.undo(athlete)
             Plan.undo(athlete)
             model().reload() // the page does it
+            // A RO without reps and sets: the same BW keeps its own, another
+            // BW does not take them over
+            const ro = Plan.roOwner(mazId), week5 = Store.addWeeks(monday, 4)
+            const own = () => { const t = Plan.itpForWeek(athlete, week5, 1); return [t.bw, t.repsSets] }
+            verify(model().takeWeek(4) > 0)
+            const [bw, counts] = own()
+            verify(counts !== "")
+            const percent = Plan.itpForWeek(ro, week5, 1)
+            Plan.setWeekTarget({ owner: ro, monday: week5, exercise: 1, wh: 0, mhg: 0, bw: 0 })
+            Plan.setWeekTarget({ owner: ro, monday: week5, exercise: 1, wh: percent.wh, mhg: percent.mhg, bw: percent.bw })
+            compare(Plan.itpForWeek(ro, week5, 1).repsSets, "")
+            model().reload()
+            compare(model().takeWeek(4), 0)
+            verify(model().takeProposal(4, 2))
+            compare(own(), [bw, counts])
+            Plan.setWeekTarget({ owner: ro, monday: week5, exercise: 1, wh: percent.wh, mhg: percent.mhg, bw: percent.bw + 10 })
+            model().reload()
+            compare(model().takeWeek(4), 1)
+            verify(own()[0] > bw)
+            compare(own()[1], "")
+            for (const owner of [ro, athlete])
+                while (Plan.undoLabel(owner) !== "")
+                    Plan.undo(owner)
+            model().reload()
             // Week 3 untouched
             compare(display(2, 1), "")
         }
