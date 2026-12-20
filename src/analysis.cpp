@@ -32,8 +32,9 @@ int groupOf(int exercise)
     return e && e->group >= 1 && e->group <= Catalog::summaryGroups ? e->group : 0;
 }
 
-// The rows an exercise counts in; for an ITP also a complex (-1..-7)
-QList<int> keysFor(int exercise, const Params &p)
+// The rows an exercise counts in; for an ITP also a complex (-1..-7).
+// inComplex is false for a target its complex does not count
+QList<int> keysFor(int exercise, const Params &p, bool inComplex = true)
 {
     if (!p.groups)
         return exercise > 0 ? QList<int>{exercise} : QList<int>();
@@ -41,9 +42,7 @@ QList<int> keysFor(int exercise, const Params &p)
     if (g == 0)
         return {};
     QList<int> keys;
-    // An ITP plans its complexes by themselves, so its exercises do not
-    // count there a second time
-    if (p.basis != Basis::Itp || exercise < 0) {
+    if (inComplex) {
         keys.append(-g);
         if (p.sums) {
             keys.append(K17);
@@ -159,14 +158,20 @@ Section section(const Params &p)
     QMap<int, QSet<int>> exercises;           // key -> the exercises in it
     QList<int> all15(p.weeks, 0), all17(p.weeks, 0); // WH of K1-5 and K1-7, for the shares
     if (p.basis == Basis::Itp) {
-        for (const WeekTarget &t : Planning::targets(p.athleteId, p.from, to)) {
+        // A complex planned by itself does not count its exercises again
+        const QList<WeekTarget> targets = Planning::targets(p.athleteId, p.from, to);
+        QSet<QPair<QDate, int>> inComplex;
+        for (const WeekTarget &t : Planning::complexTargets(targets))
+            inComplex.insert({t.monday, t.exercise});
+        for (const WeekTarget &t : targets) {
             const int i = int(p.from.daysTo(t.monday) / 7);
             const int g = groupOf(t.exercise);
-            if (t.exercise < 0) {
+            const bool counts = inComplex.contains({t.monday, t.exercise});
+            if (counts) {
                 all17[i] += t.wh;
                 all15[i] += g <= 5 ? t.wh : 0;
             }
-            for (int key : keysFor(t.exercise, p)) {
+            for (int key : keysFor(t.exercise, p, counts)) {
                 WeekBucket &b = buckets[key][i];
                 b.targets.append(t);
                 b.wh15 += g >= 1 && g <= 5 ? t.wh : 0;

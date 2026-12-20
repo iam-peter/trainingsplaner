@@ -504,6 +504,9 @@ Die Auswahl **Komplexe K1–K7** zeigt die Wiederholungen je Komplex, wie
 die Rahmentrainingskonzeption sie vorgibt. Daneben stehen in jeder
 Ansicht **K1-7** und **K1-5**, die Summen der Komplexe; sie rechnet das
 Programm, eintragen lassen sie sich nicht.
+Hat ein Komplex in einer Woche keine eigenen WH, zählt er mit den WH
+seiner Übungen. So rechnen RO, ITP, Ansicht, Wochenplan, Belastungsverlauf
+und Analyse gleich.
 
 > **Beispiel:** Ein MAZ aus der Vorlage „RTK U17“ hat in der ersten
 > Woche K1 70, K2 70, K3 90, K5 100, K6 50 und K7 10 WH, zusammen K1-7

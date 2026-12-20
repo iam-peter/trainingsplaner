@@ -377,23 +377,13 @@ QVariantMap Plan::loadCourse(const QString &athleteId, const QString &mazId, con
     struct Targets { QMap<QDate, WeekTarget> exercise; QMap<QDate, int> wh17; };
     auto targetsOf = [&](const QString &owner, const QDate &first, const QDate &last) {
         Targets result;
-        QMap<QDate, QMap<int, int>> groupWh;     // week -> group -> wh
-        QMap<QDate, QSet<int>> groupOwn;
         const QList<WeekTarget> targets = Planning::targets(owner, first, last);
         for (const WeekTarget &t : targets) {
             if (t.exercise == exercise)
                 result.exercise.insert(t.monday, t);
-            if (t.exercise < 0 && -t.exercise <= Catalog::summaryGroups && t.wh > 0) {
-                groupWh[t.monday][-t.exercise] = t.wh;
-                groupOwn[t.monday].insert(-t.exercise);
-            }
         }
-        for (const WeekTarget &t : targets) {
-            const Exercise *e = t.exercise > 0 ? Catalog::find(t.exercise) : nullptr;
-            if (e && e->group >= 1 && e->group <= Catalog::summaryGroups && !groupOwn[t.monday].contains(e->group))
-                groupWh[t.monday][e->group] += t.wh;
-        }
-        for (auto it = groupWh.cbegin(); it != groupWh.cend(); ++it) {
+        const auto reps = Planning::complexReps(targets);
+        for (auto it = reps.cbegin(); it != reps.cend(); ++it) {
             for (int wh : it.value())
                 result.wh17[it.key()] += wh;
         }
@@ -618,10 +608,12 @@ QVariantMap Plan::planReport(const QVariantMap &p) const
 
     QMap<QPair<QDate, int>, WeekTarget> targets;
     QSet<int> planned;
-    for (const WeekTarget &t : Planning::targets(owner, from, to)) {
+    const QList<WeekTarget> all = Planning::targets(owner, from, to);
+    for (const WeekTarget &t : all) {
         targets.insert({t.monday, t.exercise}, t);
         planned.insert(t.exercise);
     }
+    const auto complexReps = Planning::complexReps(all);
     QMap<QDate, WeekMeta> meta;
     for (const WeekMeta &m : Planning::meta(owner, from, to))
         meta.insert(m.monday, m);
@@ -656,9 +648,10 @@ QVariantMap Plan::planReport(const QVariantMap &p) const
 
     // The sums of the complexes, as the grid has them
     auto complexes = [&](const QDate &monday, int last) {
+        const QMap<int, int> reps = complexReps.value(monday);
         int sum = 0;
         for (int k = 1; k <= last; ++k)
-            sum += targets.value({monday, -k}).wh;
+            sum += reps.value(k);
         return sum;
     };
     auto number = [](int v) { return v > 0 ? QString::number(v) : QString(); };

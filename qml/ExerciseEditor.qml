@@ -405,7 +405,7 @@ FocusScope {
             }
             Label {
                 readonly property var itp: editor.valid && editor.opened
-                                           ? (Plan.mazList, Plan.itpForWeek(editor.athleteId, editor.monday, editor.exercise)) : null
+                                           ? (Plan.mazList, Plan.undoRevision, Plan.itpForWeek(editor.athleteId, editor.monday, editor.exercise)) : null
                 visible: itp !== null && itp.has
                 Layout.fillWidth: true
                 wrapMode: Text.Wrap

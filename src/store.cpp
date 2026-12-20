@@ -1858,17 +1858,10 @@ QVariantMap Store::weekContext(const QString &athleteId, const QString &monday) 
     // the sum of its exercises')
     QVariantMap targetPer;
     int groupWh[Catalog::summaryGroups] = {};
-    bool groupOwn[Catalog::summaryGroups] = {};
     double weighted = 0;
     int whSum = 0;
     double bwMax = 0;
     const QList<WeekTarget> targets = Planning::targets(athleteId, m, m);
-    for (const WeekTarget &t : targets) {
-        if (t.exercise < 0 && -t.exercise <= Catalog::summaryGroups && t.wh > 0) {
-            groupWh[-t.exercise - 1] = t.wh;
-            groupOwn[-t.exercise - 1] = true;
-        }
-    }
     for (const WeekTarget &t : targets) {
         if (t.isEmpty())
             continue;
@@ -1876,15 +1869,11 @@ QVariantMap Store::weekContext(const QString &athleteId, const QString &monday) 
             {QStringLiteral("wh"), t.wh}, {QStringLiteral("mhg"), t.mhg}, {QStringLiteral("bw"), t.bw},
             {QStringLiteral("mhgText"), Steps::kgText(t.mhg)}, {QStringLiteral("bwText"), Steps::kgText(t.bw)},
             {QStringLiteral("repsSets"), t.bwReps > 0 ? QStringLiteral("%1/%2").arg(t.bwReps).arg(t.bwSets) : QString()}});
-        const Exercise *e = t.exercise > 0 ? Catalog::find(t.exercise) : nullptr;
-        const int group = t.exercise < 0 ? -t.exercise : (e ? e->group : 0);
-        if (group < 1 || group > Catalog::summaryGroups)
-            continue;
-        // A complex with its own target counts once, by that target
-        if (t.exercise > 0 && groupOwn[group - 1])
-            continue;
-        if (t.exercise > 0)
-            groupWh[group - 1] += t.wh;
+    }
+    const QMap<int, int> complexReps = Planning::complexReps(targets).value(m);
+    for (auto it = complexReps.cbegin(); it != complexReps.cend(); ++it)
+        groupWh[it.key() - 1] = it.value();
+    for (const WeekTarget &t : Planning::complexTargets(targets)) {
         if (t.wh > 0 && t.mhg > 0) {
             weighted += t.wh * t.mhg;
             whSum += t.wh;

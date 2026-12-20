@@ -111,6 +111,7 @@ private:
     QDate m_mainWeek; // the MAZ's main competition, for Tr.-Wo.
     bool m_averageAll = false;
     QMap<QPair<QDate, int>, WeekTarget> m_targets;
+    QMap<QDate, QMap<int, int>> m_complexReps; // of the targets, by week and complex
     QMap<QDate, WeekMeta> m_meta;
     // For the TMK: the birth date of the athlete, or of the youngest of
     // the MAZ for a RO, and the athlete's targets in the MAZ

@@ -85,6 +85,12 @@ QList<Maz> mazForAthlete(const QString &athleteId);
 // Week targets and meta
 QList<WeekTarget> targets(const QString &owner, const QDate &fromMonday, const QDate &toMonday);
 bool setTarget(const QString &owner, const WeekTarget &t); // empty target: removed
+// Of a plan's targets those that count in the complexes K1-K7, the one rule
+// for every view: a complex with WH of its own counts by them, one without
+// by its exercises
+QList<WeekTarget> complexTargets(const QList<WeekTarget> &targets);
+// Their WH by week and complex (1-7)
+QMap<QDate, QMap<int, int>> complexReps(const QList<WeekTarget> &targets);
 QList<WeekMeta> meta(const QString &owner, const QDate &fromMonday, const QDate &toMonday);
 bool setMeta(const QString &owner, const WeekMeta &m);
 

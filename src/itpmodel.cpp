@@ -123,6 +123,7 @@ void ItpModel::load()
         for (const WeekMeta &m : Planning::meta(m_owner, m_from, to))
             m_meta.insert(m.monday, m);
     }
+    m_complexReps = Planning::complexReps(m_targets.values());
     m_born = QDate();
     m_athlete = MazAthlete();
     if (percent()) {
@@ -176,12 +177,13 @@ int ItpModel::exerciseOf(int column) const
     return column >= 0 && column < m_columns.size() ? m_columns.at(column).exercise : 0;
 }
 
-// WH of the complexes K1 up to K<last> in a week
+// WH of the complexes K1 up to K<last> in a week, as every view counts them
 int ItpModel::complexSum(const QDate &monday, int last) const
 {
+    const QMap<int, int> reps = m_complexReps.value(monday);
     int sum = 0;
     for (int k = 1; k <= last; ++k)
-        sum += m_targets.value({monday, -k}).wh;
+        sum += reps.value(k);
     return sum;
 }
 
@@ -430,8 +432,11 @@ bool ItpModel::setCell(const QModelIndex &index, const QString &text)
         else
             (k == Mhg ? t.mhg : t.bw) = Steps::kgValue(text);
         ok = Planning::setTarget(m_owner, t);
-        if (ok)
+        if (ok) {
             m_targets.insert({monday, exercise}, t);
+            if (k == Wh)
+                m_complexReps = Planning::complexReps(m_targets.values());
+        }
     }
     if (ok) {
         emit dataChanged(index, index);
@@ -448,8 +453,8 @@ bool ItpModel::setCell(const QModelIndex &index, const QString &text)
         }
         const QModelIndex avg = this->index(m_weeks, index.column());
         emit dataChanged(avg, avg);
-        // A complex's WH: the week's sums and their averages too
-        if (exerciseOf(index.column()) < 0) {
+        // WH: the week's sums of the complexes and their averages too
+        if (k == Wh) {
             for (int c = 0; c < m_columns.size(); ++c) {
                 if (m_columns[c].kind == Sum17 || m_columns[c].kind == Sum15) {
                     emit dataChanged(this->index(index.row(), c), this->index(index.row(), c));
@@ -468,8 +473,8 @@ QVariantMap ItpModel::columnInfo(int column) const
         return {{QStringLiteral("title"), k == Sum17 ? QStringLiteral("K1-7") : QStringLiteral("K1-5")},
                 {QStringLiteral("sub"), QStringLiteral("WH")}, {QStringLiteral("first"), true},
                 {QStringLiteral("exercise"), 0}, {QStringLiteral("readOnly"), true},
-                {QStringLiteral("tip"), k == Sum17 ? QStringLiteral("Summe der Komplexe K1 bis K7, aus deren WH") + normTip(0)
-                                                   : QStringLiteral("Summe der Komplexe K1 bis K5, aus deren WH")}};
+                {QStringLiteral("tip"), k == Sum17 ? QStringLiteral("Summe der Komplexe K1 bis K7, aus deren WH; ein Komplex ohne eigene WH zählt mit seinen Übungen") + normTip(0)
+                                                   : QStringLiteral("Summe der Komplexe K1 bis K5, aus deren WH; ein Komplex ohne eigene WH zählt mit seinen Übungen")}};
     if (k == Load)
         return {{QStringLiteral("title"), QStringLiteral("Bel.")}, {QStringLiteral("sub"), QString()},
                 {QStringLiteral("first"), true}, {QStringLiteral("exercise"), 0}, {QStringLiteral("readOnly"), false},

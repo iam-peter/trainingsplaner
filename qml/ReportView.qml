@@ -58,6 +58,8 @@ ColumnLayout {
     Connections {
         target: Plan
         function onChanged() { view.changed() }
+        // A value typed in a plan's grid is only a step to undo
+        function onUndoChanged() { view.changed() }
     }
     Timer {
         id: later

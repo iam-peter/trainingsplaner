@@ -5,6 +5,7 @@
 
 #include <QDateTime>
 #include <QRegularExpression>
+#include <QSet>
 #include <QSettings>
 #include <QSqlDatabase>
 #include <QSqlError>
@@ -239,6 +240,37 @@ QList<Maz> mazForAthlete(const QString &athleteId)
         }
     }
     return list;
+}
+
+static int complexOf(int exercise)
+{
+    const Exercise *e = exercise > 0 ? Catalog::find(exercise) : nullptr;
+    const int k = exercise < 0 ? -exercise : e ? e->group : 0;
+    return k >= 1 && k <= Catalog::summaryGroups ? k : 0;
+}
+
+QList<WeekTarget> complexTargets(const QList<WeekTarget> &targets)
+{
+    QSet<QPair<QDate, int>> own;
+    for (const WeekTarget &t : targets) {
+        if (t.exercise < 0 && t.wh > 0)
+            own.insert({t.monday, complexOf(t.exercise)});
+    }
+    QList<WeekTarget> result;
+    for (const WeekTarget &t : targets) {
+        const int k = complexOf(t.exercise);
+        if (k > 0 && own.contains({t.monday, k}) == (t.exercise < 0))
+            result.append(t);
+    }
+    return result;
+}
+
+QMap<QDate, QMap<int, int>> complexReps(const QList<WeekTarget> &targets)
+{
+    QMap<QDate, QMap<int, int>> result;
+    for (const WeekTarget &t : complexTargets(targets))
+        result[t.monday][complexOf(t.exercise)] += t.wh;
+    return result;
 }
 
 QList<WeekTarget> targets(const QString &owner, const QDate &fromMonday, const QDate &toMonday)
