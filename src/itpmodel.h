@@ -71,6 +71,11 @@ signals:
 private:
     // Reads the plan for the current owner, weeks and MAZ (no signals)
     void load();
+    // What a cell is, for the undo step: "TÜ 1 BW, Woche 12/2027"
+    QString cellLabel(int row, int column) const;
+    bool setCell(const QModelIndex &index, const QString &text);
+    bool writeProposal(int row, int column, const QString &p);
+    bool writeWeek(int row, int *changed);
     // The columns: per exercise WH, MHG and BW; per complex (K1..K7) its
     // WH only, as the RTK and WinWoTA plan them; then the week's K1-7 and
     // K1-5, the sums of the complexes; then load and WK-Lage, and the

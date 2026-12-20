@@ -28,6 +28,25 @@ Page {
     readonly property var mazChoices: roMode ? Plan.mazList
                                              : (athleteId !== "" ? (Plan.mazList, Plan.mazForAthlete(athleteId)) : [])
 
+    // An ITP, a RO or Laststufen are shown, not the MAZ
+    readonly property bool planShown: roMode || tabs.currentIndex > 0
+    readonly property string undoLabel: (Plan.undoRevision, Plan.undoLabel(owner))
+    readonly property string redoLabel: (Plan.undoRevision, Plan.redoLabel(owner))
+
+    // Takes back the last change to the plan shown; the view then shows
+    // what changed (Werte or Laststufen, with its exercise)
+    function undo() { itpGrid.keepingCell(() => showChange(Plan.undo(owner))) }
+    function redo() { itpGrid.keepingCell(() => showChange(Plan.redo(owner))) }
+    function showChange(place) {
+        if (place.monday === undefined)
+            return
+        const bar = roMode ? roTabs : tabs
+        if (place.steps)
+            stepsExercise.text = place.exercise
+        bar.currentIndex = (place.steps ? 1 : 0) + (roMode ? 0 : 1)
+        reloadSteps()
+    }
+
     // For start options: "maz", "itp", "ro", "laststufen"
     function showTab(name) {
         if (name === "ro") {
@@ -168,6 +187,26 @@ Page {
                 AppTabButton { text: "Laststufen" }
             }
             Item { Layout.fillWidth: true }
+            RowLayout {
+                visible: page.planShown
+                spacing: -Styles.Primitives.stroke.thin
+                IconButton {
+                    objectName: "planUndo"
+                    iconName: "undo-2"
+                    groupPosition: Styles.GroupStyle.Position.First
+                    enabled: page.undoLabel !== ""
+                    toolTip: "Rückgängig: " + page.undoLabel + " (Strg+Z)"
+                    onClicked: page.undo()
+                }
+                IconButton {
+                    objectName: "planRedo"
+                    iconName: "redo-2"
+                    groupPosition: Styles.GroupStyle.Position.Last
+                    enabled: page.redoLabel !== ""
+                    toolTip: "Wiederholen: " + page.redoLabel + " (Strg+Y)"
+                    onClicked: page.redo()
+                }
+            }
         }
     }
 
@@ -273,6 +312,9 @@ Page {
                 }
                 ItpGrid {
                     id: itpGrid
+                    objectName: "itpGrid"
+                    onUndoPressed: page.undo()
+                    onRedoPressed: page.redo()
                     Layout.fillWidth: true
                     Layout.fillHeight: true
                     owner: page.owner
@@ -336,6 +378,19 @@ Page {
                             Layout.fillWidth: true
                             text: modelData.text
                             font.family: "JetBrains Mono"
+                            // While something is typed, Ctrl+Z is the field's own
+                            Keys.onPressed: (event) => {
+                                if (text !== modelData.text)
+                                    return
+                                if (event.matches(StandardKey.Undo)) {
+                                    event.accepted = true
+                                    page.undo()
+                                } else if (event.matches(StandardKey.Redo)
+                                           || (event.key === Qt.Key_Y && event.modifiers === Qt.ControlModifier)) {
+                                    event.accepted = true
+                                    page.redo()
+                                }
+                            }
                             onEditingFinished: {
                                 if (text === modelData.text)
                                     return

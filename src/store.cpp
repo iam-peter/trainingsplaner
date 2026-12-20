@@ -10,6 +10,7 @@
 #include "development.h"
 #include "exerciseweek.h"
 #include "ket.h"
+#include "planhistory.h"
 #include "planning.h"
 #include "printpreview.h"
 #include "report.h"
@@ -2568,6 +2569,7 @@ bool Store::removeAthlete(const QString &athleteId)
 {
     const bool ok = Database::removeAthlete(athleteId);
     clearUndo(athleteId);
+    PlanHistory::instance().clear(athleteId);
     if (m_clip && m_clip->athleteId == athleteId) {
         m_clip.reset();
         emit clipboardChanged();

@@ -92,6 +92,9 @@ bool setMeta(const QString &owner, const WeekMeta &m);
 QMap<QDate, QList<Step>> plannedSteps(const QString &owner, int exercise, const QDate &fromMonday,
                                       const QDate &toMonday);
 bool setPlannedSteps(const QString &owner, int exercise, const QDate &monday, const QList<Step> &steps);
+// Those of all exercises, by week and exercise
+QMap<QPair<QDate, int>, QList<Step>> allPlannedSteps(const QString &owner, const QDate &fromMonday,
+                                                     const QDate &toMonday);
 
 // Copies targets, meta and steps of `weeks` weeks, replacing the target range.
 bool copyPlan(const QString &fromOwner, const QDate &fromMonday, const QString &toOwner,

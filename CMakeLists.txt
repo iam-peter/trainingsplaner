@@ -23,6 +23,7 @@ add_library(tpcore STATIC
     src/competition.cpp src/competition.h
     src/ket.cpp         src/ket.h
     src/planning.cpp    src/planning.h
+    src/planhistory.cpp src/planhistory.h
     src/analysis.cpp    src/analysis.h
     src/bakimport.cpp   src/bakimport.h
     src/weekreport.cpp  src/weekreport.h

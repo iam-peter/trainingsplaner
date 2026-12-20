@@ -332,18 +332,32 @@ ApplicationWindow {
     }
 
     // Undo and redo changes to sessions from every page; they show the week
-    // that changed. Text fields keep their own Ctrl+Z.
+    // that changed. While a plan is shown (ITP, RO, Laststufen) it is the
+    // plan's own changes. Text fields keep their own Ctrl+Z.
+    readonly property bool planShown: tabs.currentIndex === planningTab && planningPage !== null && planningPage.planShown
     Shortcut {
         sequences: [StandardKey.Undo]
-        enabled: DialogStack.open === 0 && Store.undoLabel !== ""
+        enabled: DialogStack.open === 0
+                 && (window.planShown ? window.planningPage.undoLabel !== "" : Store.undoLabel !== "")
         // The panel's changes are saved first, so undo takes them back
         // rather than the panel writing them over the undone week later
-        onActivated: if (weekPage.savePanel()) window.showChange(Store.undo())
+        onActivated: {
+            if (window.planShown)
+                window.planningPage.undo()
+            else if (weekPage.savePanel())
+                window.showChange(Store.undo())
+        }
     }
     Shortcut {
         sequences: [StandardKey.Redo, "Ctrl+Y"]
-        enabled: DialogStack.open === 0 && Store.redoLabel !== ""
-        onActivated: if (weekPage.savePanel()) window.showChange(Store.redo())
+        enabled: DialogStack.open === 0
+                 && (window.planShown ? window.planningPage.redoLabel !== "" : Store.redoLabel !== "")
+        onActivated: {
+            if (window.planShown)
+                window.planningPage.redo()
+            else if (weekPage.savePanel())
+                window.showChange(Store.redo())
+        }
     }
 
     // What the session panel and the forms hold is saved before the

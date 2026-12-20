@@ -18,6 +18,28 @@ Item {
 
     ItpModel { id: itp }
 
+    // Ctrl+Z and Ctrl+Y in a cell where nothing is typed
+    signal undoPressed
+    signal redoPressed
+
+    // Saves what is typed in the cell being edited and ends the editing:
+    // before an undo, whose value the editor's text would overwrite
+    function endEditing() {
+        const item = table.itemAtCell(table.current)
+        if (item && item.editor)
+            item.editor.commit()
+        table.current = Qt.point(-1, -1)
+    }
+    // Runs op with the editing ended, and goes on in the same cell
+    function keepingCell(op) {
+        // The numbers: the point itself would follow table.current
+        const column = table.current.x, row = table.current.y
+        endEditing()
+        op()
+        if (visible && column >= 0 && row >= 0)
+            table.focusCell(row, column)
+    }
+
     readonly property int cellWidth: 52
     readonly property int rowHeight: 28
 
@@ -242,6 +264,19 @@ Item {
                             cell.model.edit = text
                     }
                     onEditingFinished: commit()
+                    // While something is typed, Ctrl+Z is the field's own
+                    Keys.onPressed: (event) => {
+                        if (text !== cell.display)
+                            return
+                        if (event.matches(StandardKey.Undo)) {
+                            event.accepted = true
+                            grid.undoPressed()
+                        } else if (event.matches(StandardKey.Redo)
+                                   || (event.key === Qt.Key_Y && event.modifiers === Qt.ControlModifier)) {
+                            event.accepted = true
+                            grid.redoPressed()
+                        }
+                    }
                     Keys.onUpPressed: table.focusCell(cell.row - 1, cell.column)
                     Keys.onDownPressed: table.focusCell(cell.row + 1, cell.column)
                     // Left and right move the cursor inside the number first,
@@ -341,10 +376,7 @@ Item {
         function show(r, c, x, y, item) {
             // What is typed is saved, and the editing ends: a taken value
             // would otherwise be overwritten by the editor's old text
-            const before = table.itemAtCell(table.current)
-            if (before && before.editor)
-                before.editor.commit()
-            table.current = Qt.point(-1, -1)
+            grid.endEditing()
             row = r
             column = c
             popup(item, x, y)

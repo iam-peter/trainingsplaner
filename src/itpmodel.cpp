@@ -2,6 +2,7 @@
 
 #include "catalog.h"
 #include "database.h"
+#include "planhistory.h"
 #include "rtk.h"
 #include "tmk.h"
 #include "youth.h"
@@ -258,7 +259,18 @@ QString ItpModel::proposal(int row, int column) const
 bool ItpModel::takeProposal(int row, int column)
 {
     const QString p = proposal(row, column);
-    if (p.isEmpty() || !setData(index(row, column), p, EditRole))
+    if (p.isEmpty())
+        return false;
+    const QDate monday = m_from.addDays(7 * row);
+    const int exercise = exerciseOf(column);
+    return PlanHistory::instance().change(m_owner, monday, monday,
+                                          QStringLiteral("Vorschlag der RO, ") + cellLabel(row, column),
+                                          {monday, exercise}, [&] { return writeProposal(row, column, p); });
+}
+
+bool ItpModel::writeProposal(int row, int column, const QString &p)
+{
+    if (!setCell(index(row, column), p))
         return false;
     if (kindOf(column) != Bw)
         return true;
@@ -280,22 +292,31 @@ int ItpModel::takeWeek(int row)
 {
     if (!m_hasRo || row < 0 || row >= m_weeks)
         return 0;
+    const QDate monday = m_from.addDays(7 * row);
+    int changed = 0;
+    PlanHistory::instance().change(m_owner, monday, monday,
+                                   QStringLiteral("Woche %1 aus der RO").arg(Weeks::label(monday)), {monday},
+                                   [&] { return writeWeek(row, &changed); });
+    return changed;
+}
+
+bool ItpModel::writeWeek(int row, int *changed)
+{
     QSqlDatabase db = QSqlDatabase::database();
     db.transaction();
-    int changed = 0;
     for (int c = 0; c < m_columns.size(); ++c) {
         const QString p = proposal(row, c);
         if (p.isEmpty() || p == data(index(row, c), Qt::DisplayRole).toString())
             continue;
-        if (!takeProposal(row, c)) {
+        if (!writeProposal(row, c, p)) {
             db.rollback();
             reload();
-            return 0;
+            *changed = 0;
+            return false;
         }
-        ++changed;
+        ++*changed;
     }
-    db.commit();
-    return changed;
+    return db.commit();
 }
 
 double ItpModel::value(int row, int column) const
@@ -359,16 +380,33 @@ QVariant ItpModel::data(const QModelIndex &index, int role) const
     return {};
 }
 
+QString ItpModel::cellLabel(int row, int column) const
+{
+    const QVariantMap info = columnInfo(column);
+    const int e = exerciseOf(column);
+    const QString title = info.value(QStringLiteral("title")).toString();
+    const QString sub = info.value(QStringLiteral("sub")).toString().remove(QStringLiteral(" %"));
+    return (e > 0 ? QStringLiteral("TÜ ") : QString()) + title + (sub.isEmpty() ? QString() : QLatin1Char(' ') + sub)
+           + QStringLiteral(", Woche ") + Weeks::label(m_from.addDays(7 * row));
+}
+
 bool ItpModel::setData(const QModelIndex &index, const QVariant &value, int role)
 {
     if (!index.isValid() || role != EditRole || index.row() >= m_weeks || m_owner.isEmpty())
         return false;
     const QDate monday = m_from.addDays(7 * index.row());
+    return PlanHistory::instance().change(m_owner, monday, monday, cellLabel(index.row(), index.column()),
+                                          {monday, exerciseOf(index.column())},
+                                          [&] { return setCell(index, value.toString().trimmed()); });
+}
+
+bool ItpModel::setCell(const QModelIndex &index, const QString &text)
+{
+    const QDate monday = m_from.addDays(7 * index.row());
     const Kind k = kindOf(index.column());
     // The sums follow their complexes, Tr.-Wo. the main competition
     if (k == Sum17 || k == Sum15 || k == Countdown)
         return false;
-    const QString text = value.toString().trimmed();
     bool ok = true;
     if (k == Load || k == Position) {
         WeekMeta m = m_meta.value(monday);

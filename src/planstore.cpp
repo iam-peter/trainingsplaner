@@ -5,6 +5,7 @@
 #include "competition.h"
 #include "database.h"
 #include "development.h"
+#include "planhistory.h"
 #include "planning.h"
 #include "report.h"
 #include "rtk.h"
@@ -46,9 +47,57 @@ QVariantMap mazMap(const Maz &m)
             {QStringLiteral("displayName"), m.shortName.isEmpty() ? m.name : m.shortName + QStringLiteral(" – ") + m.name}};
 }
 
+QVariantMap placeMap(const PlanHistory::Place &p)
+{
+    return {{QStringLiteral("monday"), p.monday.toString(Qt::ISODate)},
+            {QStringLiteral("exercise"), p.exercise},
+            {QStringLiteral("steps"), p.steps}};
+}
+
 } // namespace
 
-Plan::Plan(QObject *parent) : QObject(parent) {}
+Plan::Plan(QObject *parent) : QObject(parent)
+{
+    connect(&PlanHistory::instance(), &PlanHistory::stepsChanged, this, [this] {
+        ++m_undoRevision;
+        emit undoChanged();
+    });
+}
+
+void Plan::refresh()
+{
+    // The steps belong to the data that was there before
+    PlanHistory::instance().clear();
+    emit changed();
+}
+
+QString Plan::undoLabel(const QString &owner) const
+{
+    return PlanHistory::instance().undoLabel(owner);
+}
+
+QString Plan::redoLabel(const QString &owner) const
+{
+    return PlanHistory::instance().redoLabel(owner);
+}
+
+QVariantMap Plan::undo(const QString &owner)
+{
+    PlanHistory::Place p;
+    if (!PlanHistory::instance().undo(owner, &p))
+        return {};
+    emit changed();
+    return placeMap(p);
+}
+
+QVariantMap Plan::redo(const QString &owner)
+{
+    PlanHistory::Place p;
+    if (!PlanHistory::instance().redo(owner, &p))
+        return {};
+    emit changed();
+    return placeMap(p);
+}
 
 QVariantList Plan::mazList() const
 {
@@ -155,6 +204,8 @@ QVariantList Plan::rtkTemplates() const
 bool Plan::removeMaz(const QString &id)
 {
     const bool ok = Planning::removeMaz(id);
+    if (ok)
+        PlanHistory::instance().clear(Planning::roOwner(id));
     emit changed();
     return ok;
 }
@@ -228,7 +279,10 @@ QString Plan::roOwner(const QString &mazId) const
 
 bool Plan::itpFromRo(const QString &mazId, const QString &athleteId)
 {
-    const bool ok = Planning::itpFromRo(mazId, athleteId, Planning::weightStep());
+    const Maz m = Planning::maz(mazId);
+    const bool ok = PlanHistory::instance().change(
+        athleteId, m.from, m.to, QStringLiteral("Vorlage aus der RO"), {m.from},
+        [&] { return Planning::itpFromRo(mazId, athleteId, Planning::weightStep()); });
     emit changed();
     return ok;
 }
@@ -246,9 +300,13 @@ int Plan::scaleTargets(const QVariantMap &p)
     if (percent <= 0 || percent > 500)
         return -1;
     const double step = Planning::isRoOwner(owner) ? 1.0 : Planning::weightStep();
-    const int n = Planning::scaleTargets(owner, isoDate(p.value(QStringLiteral("from")).toString()),
-                                         isoDate(p.value(QStringLiteral("to")).toString()), exercises, values,
-                                         percent / 100.0, step);
+    const QDate from = isoDate(p.value(QStringLiteral("from")).toString());
+    const QDate to = isoDate(p.value(QStringLiteral("to")).toString());
+    int n = -1;
+    PlanHistory::instance().change(owner, from, to, QStringLiteral("Skalieren auf %1 %").arg(percent), {from}, [&] {
+        n = Planning::scaleTargets(owner, from, to, exercises, values, percent / 100.0, step);
+        return n >= 0;
+    });
     if (n > 0)
         emit changed();
     return n;
@@ -257,7 +315,10 @@ int Plan::scaleTargets(const QVariantMap &p)
 bool Plan::copyPlan(const QString &fromOwner, const QString &fromMonday, const QString &toOwner,
                     const QString &toMonday, int weeks)
 {
-    const bool ok = Planning::copyPlan(fromOwner, isoDate(fromMonday), toOwner, isoDate(toMonday), weeks);
+    const QDate to = isoDate(toMonday);
+    const bool ok = PlanHistory::instance().change(
+        toOwner, to, to.addDays(7 * qMax(0, weeks - 1)), QStringLiteral("Vorlage"), {to},
+        [&] { return Planning::copyPlan(fromOwner, isoDate(fromMonday), toOwner, to, weeks); });
     emit changed();
     return ok;
 }
@@ -537,7 +598,10 @@ QString Plan::setPlannedSteps(const QString &owner, int exercise, const QString 
     const QList<Step> steps = Planning::parseStepsText(text, &ok);
     if (!ok)
         return QStringLiteral("Bitte Laststufen als kg/Wdh/Sätze eingeben, z.B. 80/3/2 85/3/2");
-    if (!Planning::setPlannedSteps(owner, exercise, isoDate(monday), steps))
+    const QDate m = isoDate(monday);
+    if (!PlanHistory::instance().change(
+            owner, m, m, QStringLiteral("Laststufen TÜ %1, Woche %2").arg(exercise).arg(label(m)), {m, exercise, true},
+            [&] { return Planning::setPlannedSteps(owner, exercise, m, steps); }))
         return QStringLiteral("Speichern fehlgeschlagen.");
     emit changed();
     return QString();
@@ -556,7 +620,8 @@ bool Plan::setWeekLoad(const QString &athleteId, const QString &monday, const QS
     if (meta.load == value)
         return true;
     meta.load = value;
-    if (!Planning::setMeta(athleteId, meta))
+    if (!PlanHistory::instance().change(athleteId, m, m, QStringLiteral("Belastung, Woche %1").arg(label(m)), {m},
+                                        [&] { return Planning::setMeta(athleteId, meta); }))
         return false;
     emit changed();
     return true;

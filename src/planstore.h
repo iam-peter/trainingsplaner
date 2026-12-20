@@ -15,12 +15,15 @@ class Plan : public QObject
 
     Q_PROPERTY(QVariantList mazList READ mazList NOTIFY changed)
     Q_PROPERTY(QVariantList exerciseSets READ exerciseSets CONSTANT)
+    // Counts up when there is something else to undo or redo; read with
+    // undoLabel(owner) and redoLabel(owner) in a binding
+    Q_PROPERTY(int undoRevision READ undoRevision NOTIFY undoChanged)
 
 public:
     explicit Plan(QObject *parent = nullptr);
     // Everything changed outside (Store.dataReplaced): the MAZ list and
     // the grids read again
-    Q_INVOKABLE void refresh() { emit changed(); }
+    Q_INVOKABLE void refresh();
 
     QVariantList mazList() const;
     QVariantList exerciseSets() const;
@@ -49,6 +52,17 @@ public:
     Q_INVOKABLE bool saveMazAthlete(const QVariantMap &a);
     Q_INVOKABLE bool removeMazAthlete(const QString &mazId, const QString &athleteId);
     Q_INVOKABLE QVariantList mazForAthlete(const QString &athleteId) const;
+
+    // Undo and redo the changes to an owner's plan (cells, Vorlage,
+    // Skalieren, proposals, Laststufen, Bel.), each owner by itself. The
+    // label of the next step is "" without one. undo() and redo() return
+    // {monday, exercise (0: several), steps (Laststufen)}, empty when
+    // there was nothing.
+    int undoRevision() const { return m_undoRevision; }
+    Q_INVOKABLE QString undoLabel(const QString &owner) const;
+    Q_INVOKABLE QString redoLabel(const QString &owner) const;
+    Q_INVOKABLE QVariantMap undo(const QString &owner);
+    Q_INVOKABLE QVariantMap redo(const QString &owner);
 
     Q_INVOKABLE QString roOwner(const QString &mazId) const;
     // ITP of an athlete from the MAZ's RO
@@ -92,4 +106,8 @@ public:
 
 signals:
     void changed();
+    void undoChanged();
+
+private:
+    int m_undoRevision = 0;
 };

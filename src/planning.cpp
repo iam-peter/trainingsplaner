@@ -343,6 +343,22 @@ QMap<QDate, QList<Step>> plannedSteps(const QString &owner, int exercise, const 
     return map;
 }
 
+QMap<QPair<QDate, int>, QList<Step>> allPlannedSteps(const QString &owner, const QDate &fromMonday,
+                                                     const QDate &toMonday)
+{
+    QMap<QPair<QDate, int>, QList<Step>> map;
+    QSqlQuery q;
+    q.prepare(QStringLiteral("SELECT monday, exercise, steps FROM planned_steps WHERE owner = ? AND monday BETWEEN ? AND ?"));
+    q.addBindValue(owner);
+    q.addBindValue(iso(fromMonday));
+    q.addBindValue(iso(toMonday));
+    if (!exec(q))
+        return map;
+    while (q.next())
+        map.insert({date(q.value(0)), q.value(1).toInt()}, Steps::parse(q.value(2).toString()));
+    return map;
+}
+
 bool setPlannedSteps(const QString &owner, int exercise, const QDate &monday, const QList<Step> &steps)
 {
     if (steps.isEmpty()) {
