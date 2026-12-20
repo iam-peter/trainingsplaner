@@ -436,7 +436,7 @@ Page {
     }
 
     function askRemoveSession(day, number) {
-        if (!hasAthlete || !sessionAt(day, number) || !savePanel())
+        if (!hasAthlete || !sessionAt(day, number) || !readyToRemove(day, number))
             return
         removeConfirm.day = day
         removeConfirm.number = number
@@ -575,6 +575,20 @@ Page {
     // back over later. False when it cannot be saved.
     function savePanel() {
         return sessionEditor.save() && exerciseEditor.save()
+    }
+
+    // Saved like that before a session is removed, except that the session
+    // itself may go with what is unfinished in it: a weight without reps,
+    // an impossible time
+    function readyToRemove(day, number) {
+        return savePanel() || (sessionEditor.isSession(athleteId, monday, variant, day, number) && !sessionEditor.saveFailed)
+    }
+    function removeSession(day, number) {
+        if (!readyToRemove(day, number) || !Store.removeSession(athleteId, monday, variant, day, number))
+            return
+        // What was unfinished went with it, and is not to be saved later
+        if (sessionEditor.dirty && sessionEditor.isSession(athleteId, monday, variant, day, number))
+            sessionEditor.reload()
     }
 
     function undo() {
@@ -1733,8 +1747,7 @@ Page {
             text: Store.dayName(removeConfirm.day) + ", " + removeConfirm.number + ". TE ("
                   + (page.variant === "P" ? "Plan" : "Ist") + ") wird mit allen Übungen gelöscht."
         }
-        onAccepted: if (page.savePanel()) Store.removeSession(page.athleteId, page.monday, page.variant,
-                                                              removeConfirm.day, removeConfirm.number)
+        onAccepted: page.removeSession(day, number)
         onClosed: page.focusSession(day, number)
     }
 

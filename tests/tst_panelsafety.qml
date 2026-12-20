@@ -64,6 +64,37 @@ Item {
             verify(!Store.session(athlete, monday, "P", 1, 2).exists)
         }
 
+        // Also with a line in it that could not be saved: a weight without
+        // reps. Another session's unfinished line still comes first
+        function test_removeWithHalfALine() {
+            Store.saveSession(athlete, monday, "P", { day: 2, number: 2, entries: [
+                { kind: 0, exercise: 8, steps: [{ kg: 12, reps: 3, sets: 3 }] }] })
+            page.openSession(1, 2)
+            const editor = findChild(page, "sessionEditor"), confirm = findChild(page, "removeConfirm")
+            editor.addEntry({ kind: 0, exercise: 8, steps: [{ kg: 20, reps: 0, sets: 0, failed: 0 }] }, false)
+            editor.markChanged()
+            page.askRemoveSession(2, 2)
+            verify(!confirm.visible)
+            verify(editor.error !== "")
+            // "Nein" keeps it as typed
+            page.askRemoveSession(1, 2)
+            tryCompare(confirm, "opened", true)
+            confirm.reject()
+            tryCompare(confirm, "visible", false)
+            verify(editor.dirty)
+            compare(editor.collect().length, 2)
+            page.askRemoveSession(1, 2)
+            tryCompare(confirm, "opened", true)
+            confirm.accept()
+            tryCompare(confirm, "visible", false)
+            verify(!Store.session(athlete, monday, "P", 1, 2).exists)
+            verify(!editor.dirty)
+            compare(editor.error, "")
+            verify(page.closePanel())
+            verify(!Store.session(athlete, monday, "P", 1, 2).exists)
+            verify(Store.session(athlete, monday, "P", 2, 2).exists)
+        }
+
         // Undo with changes in the panel takes them back, and the panel
         // does not write them again later
         function test_undoWhileEdited() {
