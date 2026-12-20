@@ -534,7 +534,7 @@ flowchart LR
 | ✓ 4b | Erfassung TÜ as the session panel's second view; what the panel changes marked in the week | medium | W4 |
 | ✓ 6 | The week's load h / m / g read from the ITP wherever a week is shown | small | 3.1, 3.3, 3.5 |
 | ✓ 7 | Monat: weeks with load and WH, sessions, competition dates, Termine, all athletes, print | large | W5 |
-| ✓ 8 | Load chart: weight as Ziel, Ist and ideal line, expected course, reps with h / m / g, table below, Bezug, reachable from week and Analyse (comparison MAZ later) | medium | W6 |
+| ✓ 8 | Load chart: weight as Ziel, Ist and ideal line, expected course, reps with h / m / g, table below, Bezug, reachable from week and Analyse; RO and other MAZ to compare | medium | W6 |
 | ✓ 9 | Youth competition types, one-per-week warning, DM norms as an editable table | small | 6.2 |
 
 Steps 1, 2 and 5 are small and independent; each can go to the coach on
@@ -569,7 +569,8 @@ Kept for later, and only if the coach wants them:
    "Ziel" the ITP in kg or the framework plan? One exercise at a time or
    several? Where should the ideal line end: the last week's target, the
    Zielleistung or the competition? Did he draw the plan into WinWoTA's
-   chart by double-clicking, or only look at it?
+   chart by double-clicking, or only look at it? (Both work now: a double
+   click asks for the week's target. If he only looked, it can go.)
 2. What does "TÜ und WKT" mean: exercises and competition exercises
    (WKÜ), or also competition dates?
 3. A photo of a month of his paper calendar: what is on it besides the

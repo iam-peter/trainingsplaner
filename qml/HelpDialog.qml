@@ -20,11 +20,11 @@ AppDialog {
         ["Entf", "Trainingseinheit löschen (mit Rückfrage)"],
         ["Strg+C / Strg+V", "Trainingseinheit kopieren / einfügen"],
         ["Menütaste, Rechtsklick", "Weitere Befehle zur Trainingseinheit"],
-        ["Strg+Z / Strg+Y", "Rückgängig / Wiederholen"],
+        ["Strg+Z / Strg+Y", "Rückgängig / Wiederholen, auch in ITP, RO und Laststufen"],
         ["Strg+S", "Trainingseinheit speichern (sonst beim Wechsel)"],
         ["Esc", "Trainingseinheit oder Dialog schließen"],
         ["↑ / ↓ in einem Feld", "Gewicht, Wiederholungen, Sätze, UG weiterzählen"],
-        ["Strg+P", "Wochenplan drucken"],
+        ["Strg+P", "Wochenplan drucken, in der Planung ITP oder RO"],
         ["Strg+1 … Strg+5", "Sportler, Wochenplan, Planung, Analyse, Wettkämpfe"],
         ["F1", "Diese Hilfe"]
     ]

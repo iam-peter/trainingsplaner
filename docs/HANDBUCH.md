@@ -414,6 +414,18 @@ Grenze: die Rahmenorientierungen der RTK liegen nicht immer darin.
 **Tabelle** zeigt dieselben Zahlen als Tabelle. Beim Darüberfahren
 erscheinen die Werte.
 
+**Vergleich** legt einen MAZ des Sportlers in Blau darüber, seine erste
+Woche auf die erste: die **RO** (in kg des Sportlers umgerechnet), das
+**ITP** oder das **Ist**. Mit demselben MAZ und „RO“ sieht man, wo das
+ITP von der Rahmenorientierung abweicht. In % misst jeder MAZ an seinem
+eigenen Ziel. **BW – MHG verbinden** zieht in jeder Woche eine Linie
+zwischen den beiden Gewichten.
+
+**Doppelklick auf eine Woche** öffnet ihr Ziel im ITP (WH, MHG, BW). Das
+angeklickte Gewicht steht schon im Feld, auf den Gewichtsschritt
+gerundet; mit OK steht es im ITP, vorher ändert sich nichts. Der Pfeil
+rechts (Strg+Z) nimmt es zurück.
+
 ---
 
 ## 6. Planung: MAZ, Rahmenorientierung, ITP, Laststufen
@@ -551,6 +563,30 @@ Rahmenorientierung geht es ebenso, dort auf ganze Prozent gerundet.
 > 67,5 kg wird 60 kg (60,75 auf 2,5 kg gerundet), MHG 62,5 kg wird 55 kg
 > (56,25; Woche 46).
 
+**Rückgängig** und **Wiederholen** (die Pfeile oben rechts, Strg+Z und
+Strg+Y) gelten für den Plan, der gerade zu sehen ist: jede geänderte
+Zelle, Vorlage, Skalieren, übernommene Vorschläge und Laststufen. Was der
+Pfeil zurücknimmt, steht im Hinweis, wenn die Maus darüber steht. Jeder
+Sportler und jede RO hat eigene Schritte. Beim Beenden des Programms
+verfallen sie.
+
+#### Ansicht und Druck
+
+![Ansicht des ITP](handbuch/bilder/23-planung-ansicht.png)
+
+**Ansicht** (Strg+P) zeigt ITP oder RO als Tabelle wie auf dem Papier:
+Tr.-Wo., Datum, KW, Bel., LG/WK, je Übung WH, MHG und BW, dazu K1-7 und
+K1-5. Darunter stehen K1-7 und K1-5 je Woche im Mittel der Phasen (GLP
+Grundlagenphase, ABP Aufbauphase, LAP Leistungsausprägung) und des ganzen
+MAZ, zuletzt die Bemerkung. Wochen ohne Wert zählen nicht ins Mittel. Es
+erscheinen die Übungen des Rasters, die Werte haben; *alle geplanten
+Übungen* nimmt die übrigen dazu. **Drucken** öffnet die Vorschau,
+**Speichern unter** schreibt PDF oder CSV.
+
+> **Beispiel:** Miras ITP, 38/2026 bis 50/2026: K1-7 im Mittel 144 WH je
+> Woche in der GLP (6 Wochen), 103 in der ABP (4), 72 in der LAP (3) und
+> 115 über den ganzen MAZ.
+
 ### Grenzen des Trainingsmittelkatalogs
 
 In Rahmenorientierung und ITP zeigt das Programm eine Zahl **rot**, wenn
@@ -611,7 +647,9 @@ Woche für Woche, rechts Summe, Durchschnitt und Entwicklung. Die Zeile
 **Anw** zählt, in wie vielen Trainingseinheiten die Übung vorkommt: je
 Woche, zusammen, pro Woche und als Anteil an allen Einheiten (in %). Bei
 den Komplexen K1–K7 zählt eine Einheit einmal, auch wenn mehrere Übungen
-des Komplexes darin stehen. Als
+des Komplexes darin stehen. Wettkämpfe im Zeitraum stehen als Zeilen
+**WK** unter den Wochen: das beste Reißen (R), Stoßen (S) und der
+Zweikampf (ZK). Als
 Zeitraum lassen sich Wochen oder eine MAZ wählen; die Knöpfe **Wochen
 1 2 4** und **Monate 1 3 6** stellen die letzten Wochen oder Monate bis
 zur aktuellen Woche ein (auch in Datenprüfung und Grafik). Der gerade
@@ -624,6 +662,22 @@ einem anderen Zeitraum.
 > kommt in 10 der 20 Einheiten vor (Anw 10, 0,9 pro Woche, 50 %).
 > Woche 38 ist grau: Es ist die Woche eines Wettkampfs (15.09.), die nur
 > mit *WK-Woche einschließen* mitzählt. Deshalb steht oben „11/12 Wochen“.
+
+Bei den **Komplexen** kommen die Tonnen (**t**) und der Anteil an den
+Wiederholungen von K1-5 und K1-7 dazu, und eigene Zeilen für K1-5, K1-7,
+alle Reiß- und alle Stoßübungen. In K1-5 zählen nur dessen Übungen: K6
+und K7 haben dort keinen Anteil. Mit *Zusammenfassung* steht jeder
+Komplex in einer Zeile, „Reg“ ist der Zuwachs von Woche zu Woche.
+
+**Gesamtübersicht (alle MAZ)** zeigt zuerst, was der Sportler in jedem
+MAZ im Wettkampf erreicht hat, dann je Übung die MAZ untereinander: WH,
+WH je Woche, höchstes und mittleres Mhg, BW und das Mhg der 30
+schwersten Versuche (BW 30).
+
+**Laststufenanalyse TÜ** zeigt je Gewicht und Woche WH/größter Satz, mit
+Fehlversuchen z. B. `2/1/-1`. Darunter stehen WH, Satzgröße (SG), Mhg (auch
+in %) und BW der Woche. 100 % ist die Zielleistung im MAZ, bei *% MAZ-WK*
+die Wettkampfleistung, ohne MAZ das höchste Gewicht im Zeitraum.
 
 **Min zum WoBW** (wie in IDA) zählt nur die Laststufen ab 60, 70, 80, 90
 oder 100 % des Wochenbestwerts (WoBW) der jeweiligen Übung: so zeigen WH,
@@ -648,9 +702,34 @@ eines Wettkampfs nur mit *WK-Woche einschließen*.
 
 ![Gruppenanalyse](handbuch/bilder/17-analyse-gruppe.png)
 
-Die Sportler eines MAZ nebeneinander: Gesamtübersicht, Umfangs- und
-Intensitätskennziffern oder eine einzelne Übung. Es zählen die Sportler,
-die unter [Planung › MAZ](#6-planung-maz-rahmenorientierung-itp-laststufen) bei **Auswahl** angehakt sind.
+Die Sportler eines MAZ nebeneinander, nach Gewichtsklasse geordnet, in
+der letzten Zeile der Durchschnitt (Ø). Es zählen die Sportler, die unter
+[Planung › MAZ](#6-planung-maz-rahmenorientierung-itp-laststufen) bei
+**Auswahl** angehakt sind.
+
+- **Gesamtübersicht:** der Umfang (WH je Woche) in den acht
+  Haupttrainingsübungen, in den Komplexen K1 bis K7 mit K1-5, K1-7 und
+  Tonnen, und in den Fähigkeiten: Bewegungsfertigkeit (K1, K2, K7),
+  Schnellkraft (K1, K2, K3, K7), Maximalkraft (K4, K5, K6), Reißen und
+  Stoßen. Die Prozente sind Anteile an K1-7. Darunter die Intensität der
+  Haupttrainingsübungen: Mhg, BW, die 30 schwersten Versuche und die
+  Satzgrößen.
+- **Umfangskennziffern:** die WH Woche für Woche in einer Übung, oder mit
+  **Komplexe** in einem Komplex, K1-5 oder K1-7.
+- **Intensitätskennziffern:** Mhg und BW Woche für Woche, die BW mit
+  Wiederholungen und Sätzen (`82,5/2/3`).
+
+In den Wochentabellen steht zuerst die Rahmenorientierung (**RO**), bei
+der Intensität in % der Zielleistung; mit *% MAZ-Ziel* sind die Sportler
+direkt mit ihr vergleichbar. **Bezug** wechselt vom Ist auf das ITP.
+
+Wer trainiert hat, aber nicht in einer Übung, zählt im Durchschnitt des
+Umfangs mit 0; wer gar keine Daten hat, zählt nicht. Bei den Gewichten
+mitteln nur die, die eines haben.
+
+> **Beispiel:** Mira, Beispiel-MAZ Frauen: 55 WH je Woche in K1-7, davon
+> K1 19 (34 %) und K5 18 (32 %); Reißübungen 19 (35 %), Stoßübungen 36
+> (65 %).
 
 ### Datenprüfung
 
@@ -795,9 +874,9 @@ die der Junioren und Aktiven.
 | Strg+1 … Strg+5 | Sportler, Wochenplan, Planung, Analyse, Wettkämpfe |
 | Strg+← / Strg+→ | Woche zurück / vor |
 | Strg+Ende | Letzter Eintrag: die letzte Woche mit Einheiten |
-| Strg+Z / Strg+Y | rückgängig / wiederholen |
+| Strg+Z / Strg+Y | rückgängig / wiederholen, auch in ITP, RO und Laststufen |
 | Strg+S | Einheit oder Formular speichern |
-| Strg+P | Drucken (mit Vorschau) |
+| Strg+P | Drucken (mit Vorschau); in der Planung die Ansicht von ITP oder RO |
 | ↑ / ↓ in Gewichtsfeldern | nächstes Gewicht im Gewichtsschritt |
 | / im Gewichtsfeld | die ganze Zeile tippen: `70/3/2 80/2/2` |
 | Strg beim Loslassen einer gezogenen Einheit | kopieren statt verschieben |

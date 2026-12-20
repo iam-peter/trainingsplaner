@@ -78,7 +78,8 @@ updates and uninstalling.
   and MHG) as the ITP's target, done and planned, with an ideal line, and
   below it the reps of K1-7 in the colours of the weeks' load: the
   sawtooth of raised and lowered weeks. In kg or % of the MAZ target,
-  with the table to copy and print.
+  with the table to copy and print. The RO or another MAZ can lie beside
+  it, and a double click on a week enters its target.
 - **Sportler**: athletes with age, and Kader, Verein, BSP, Bundeswehr and
   trainers with their history over time; a filter by Kader and sex.
 - **Wettkämpfe**: results with six attempts (valid/invalid), total, and a
@@ -93,12 +94,14 @@ updates and uninstalling.
   framework plan (RO) in percent, opened from its MAZ; the athlete's
   individual training plan (ITP) per week and exercise or group with the
   week's load as h / m / g; planned weight steps; templates (RO to ITP
-  with the athlete's targets). A new MAZ can start from the framework
+  with the athlete's targets); undo for each plan, and a view to print
+  with the averages of the phases. A new MAZ can start from the framework
   plans of the BVDG's Rahmentrainingskonzeption 2019 (U13, U15, U17,
   U20): weeks, phases, load, WH per complex and MHG/BW per exercise.
 - **Analyse**: section analysis (WH, MHG, BW, set size with totals and
   trends, in kg or percent of the targets, comparisons, all MAZ, reps per
-  weight), group analysis of a MAZ, data check, and charts. Reports show
+  weight), group analysis of a MAZ (volume and intensity by exercise,
+  complex and ability, or week by week beside the RO), data check, and charts. Reports show
   at once and follow their settings and the data; *Kopieren* puts them on
   the clipboard for a spreadsheet, *Speichern unter* saves a PDF or a CSV
   for Excel and LibreOffice.
@@ -216,6 +219,7 @@ To release: bump `project(... VERSION ...)` in `CMakeLists.txt`, wait for
 | `src/competition.*` | competitions, totals, best results, the old program's reference totals |
 | `src/ket.*` | the BVDG's cadre norms, KET 2026 (NK1, PK) |
 | `src/planning.*` | MAZ, framework plan, ITP, planned weight steps |
+| `src/planhistory.*` | undo for the plans, each owner by itself |
 | `src/analysis.*` | section analysis and load tables |
 | `src/weekreport.*` | printed / PDF week plan |
 | `src/report.*` | analysis reports: headings, notes and tables, printed and as PDF, as text and CSV |
