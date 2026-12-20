@@ -191,5 +191,22 @@ Item {
             while (Plan.undoLabel(max) !== "")
                 Plan.undo(max)
         }
+
+        // A MAZ made longer: its plans show the new weeks at once
+        function test_mazChanges() {
+            const m = { name: "Wächst", shortName: "W", sex: 0, from: "10/2033", to: "12/2033" }
+            const id = Plan.saveMaz(m).id
+            Plan.saveMazAthlete({ mazId: id, athleteId: max, targetSnatch: 100, targetCleanJerk: 120 })
+            page.showTab("itp")
+            page.chooseMaz(id)
+            compare(page.weeks, 3)
+            compare(Plan.saveMaz(Object.assign({ id: id }, m, { from: "09/2033", to: "20/2033" })).error, "")
+            compare(Plan.maz(id).weeks, 12)
+            compare(page.weeks, 12)
+            compare(page.fromMonday, Plan.maz(id).fromMonday)
+            compare(findChild(page, "itpGrid").weeks, 12)
+            page.chooseMaz("")
+            Plan.removeMaz(id)
+        }
     }
 }

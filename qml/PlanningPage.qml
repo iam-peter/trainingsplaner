@@ -20,13 +20,15 @@ Page {
     property int ownWeeks: 12
     property int setIndex: 0
 
-    readonly property var maz: mazId !== "" ? Plan.maz(mazId) : null
+    // Plan.mazList (notified on every change of the plans) makes the MAZ
+    // and the athlete's list follow changes too; a call alone is read once.
+    // It is part of the condition: where QML is compiled to C++, a value
+    // read only before a comma is left out, and the binding never updates
+    readonly property var maz: mazId !== "" && Plan.mazList.length > 0 ? Plan.maz(mazId) : null
     readonly property string owner: roMode ? (mazId !== "" ? Plan.roOwner(mazId) : "") : athleteId
     readonly property string fromMonday: maz ? maz.fromMonday : ownFrom
     readonly property int weeks: maz ? maz.weeks : ownWeeks
     readonly property var exercises: Plan.exerciseSets[setIndex].exercises
-    // Plan.mazList (notified on every change of the plans) makes the
-    // athlete's list follow changes too; a call alone is read once
     readonly property var mazChoices: roMode ? Plan.mazList
                                              : (athleteId !== "" ? (Plan.mazList, Plan.mazForAthlete(athleteId)) : [])
 
