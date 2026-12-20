@@ -88,5 +88,46 @@ Item {
             Plan.removeMaz(maz)
             Store.removeDemoData()
         }
+
+        // A target just typed is kept when another MAZ is clicked, which
+        // leaves the focus in the field
+        function test_targetKeptOnSwitch() {
+            const a = Store.saveAthlete({ lastName: "Ziel", firstName: "Zita", sex: 1 })
+            const maz = n => Plan.saveMaz({ name: n, shortName: n, sex: 1, from: "10/2031", to: "20/2031" }).id
+            const one = maz("Eins"), two = maz("Zwei")
+            Plan.saveMazAthlete({ mazId: one, athleteId: a, targetSnatch: 70 })
+            const w = createTemporaryObject(main, null)
+            findChild(w, "mainTabs").currentIndex = w.planningTab
+            const plan = findChild(w, "planningPage")
+            plan.showTab("maz")
+            const pane = findChild(plan, "mazPane")
+            pane.select(one)
+            // The rows from before are gone first
+            waitForRendering(pane)
+            let field = null
+            tryVerify(() => (field = findChild(pane, "targetSnatch")) !== null)
+            const row = (item) => {
+                if (item.modelData && item.modelData.id === two && item.deleteRequested !== undefined)
+                    return item
+                for (const c of item.children) {
+                    const r = row(c)
+                    if (r)
+                        return r
+                }
+                return null
+            }
+            mouseClick(field)
+            tryCompare(field, "activeFocus", true)
+            field.clear()
+            keyClick("7")
+            keyClick("7")
+            compare(field.text, "77")
+            mouseClick(row(pane))
+            tryCompare(pane, "mazId", two)
+            compare(Plan.mazAthletes(one)[0].targetSnatch, 77)
+            Plan.removeMaz(one)
+            Plan.removeMaz(two)
+            Store.removeAthlete(a)
+        }
     }
 }

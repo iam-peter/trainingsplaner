@@ -76,7 +76,26 @@ RowLayout {
         athletes = mazId !== "" ? Plan.mazAthletes(mazId) : []
     }
 
+    // The targets typed so far: a click on another MAZ or a button does not
+    // take the focus, so the field in use has not saved its own yet.
+    // False when they cannot be stored; they stay in the fields then.
+    function saveTargets() {
+        let ok = true
+        for (let i = 0; i < athleteRows.count; ++i) {
+            const row = athleteRows.itemAtIndex(i)
+            if (row)
+                ok = row.saveRow() && ok
+        }
+        if (!ok) {
+            error = Store.saveError()
+            errorField = ""
+        }
+        return ok
+    }
+
     function save() {
+        if (!saveTargets())
+            return
         const r = Plan.saveMaz({
             id: mazId, name: nameField.text, shortName: shortField.text, sex: women.checked ? 1 : 0,
             from: fromField.text, to: toField.text, buildUp: buildUpField.text, peakPhase: peakField.text,
@@ -94,7 +113,7 @@ RowLayout {
     function leave() {
         if (dirty)
             save()
-        return !dirty
+        return !dirty && saveTargets()
     }
 
     spacing: 8
@@ -297,6 +316,7 @@ RowLayout {
                 Label { text: "WK Stoßen"; Layout.preferredWidth: 70; font.pixelSize: 11 }
             }
             ListView {
+                id: athleteRows
                 boundsBehavior: Flickable.StopAtBounds
                 visible: pane.mazId !== ""
                 Layout.fillWidth: true
@@ -305,6 +325,8 @@ RowLayout {
                 // The form spacing between the rows of fields
                 spacing: 8
                 model: pane.athletes
+                // Every row stays: one scrolled away may hold a typed target
+                cacheBuffer: 100000
                 ScrollBar.vertical: AppScrollBar {}
                 delegate: RowLayout {
                     id: athleteRow
@@ -330,10 +352,12 @@ RowLayout {
                     function saveRow() {
                         const now = JSON.stringify(values())
                         if (now === saved)
-                            return
+                            return true
+                        if (!Plan.saveMazAthlete(Object.assign({ mazId: pane.mazId, athleteId: modelData.athleteId,
+                                                                 note: modelData.note }, values())))
+                            return false
                         saved = now
-                        Plan.saveMazAthlete(Object.assign({ mazId: pane.mazId, athleteId: modelData.athleteId,
-                                                            note: modelData.note }, values()))
+                        return true
                     }
                     CheckBox {
                         id: selectedBox
@@ -388,7 +412,12 @@ RowLayout {
                     IconToolButton {
                         iconName: "trash-2"
                         toolTip: "Aus dem MAZ entfernen"
-                        onClicked: { Plan.removeMazAthlete(pane.mazId, modelData.athleteId); pane.reloadAthletes() }
+                        onClicked: {
+                            if (!pane.saveTargets())
+                                return
+                            Plan.removeMazAthlete(pane.mazId, modelData.athleteId)
+                            pane.reloadAthletes()
+                        }
                     }
                     // A hint, never a block: the targets against the curve
                     // of the athlete's yearly bests, and its proposal
@@ -437,6 +466,8 @@ RowLayout {
                     text: "Sportler hinzufügen"
                     enabled: addAthlete.currentIndex >= 0
                     onClicked: {
+                        if (!pane.saveTargets())
+                            return
                         Plan.saveMazAthlete({ mazId: pane.mazId, athleteId: addAthlete.currentValue })
                         pane.reloadAthletes()
                     }
