@@ -18,15 +18,19 @@ Item {
 
     property var course: ({})
     property int hoverIndex: -1
+    readonly property color shadeColor: Qt.rgba(0.44, 0.54, 0.66, 0.12)
 
     readonly property int count: (course.labels || []).length
     readonly property var s: Styles.TokenInterface.semantics
-    readonly property color bwColor: "#c2410c"
-    readonly property color mhgColor: "#0f766e"
+    // Lighter tones on the dark scheme's ground, else they sink into it
+    readonly property bool dark: Qt.color(s.text_default).hslLightness > 0.5
+    onDarkChanged: canvas.requestPaint()
+    readonly property color bwColor: dark ? "#fb923c" : "#c2410c"
+    readonly property color mhgColor: dark ? "#2dd4bf" : "#0f766e"
     readonly property var loadColor: ({ h: "#5b6b7f", m: "#9aa8b8", g: "#d5dde6" })
-    readonly property color normColor: "#7c3aed"
+    readonly property color normColor: dark ? "#a78bfa" : "#7c3aed"
     // Another MAZ or the RO beside it (course.compare)
-    readonly property color compareColor: "#2563eb"
+    readonly property color compareColor: dark ? "#60a5fa" : "#2563eb"
     readonly property var compare: course.compare || null
     // A line from the BW to the MHG of each week, for the target and the Ist
     property bool connected: false
@@ -158,7 +162,7 @@ Item {
             // Lowered weeks shaded, in both plots
             for (let i = 0; i < n; ++i) {
                 if (c.load[i] === "g") {
-                    ctx.fillStyle = Qt.rgba(0.44, 0.54, 0.66, 0.12)
+                    ctx.fillStyle = chart.shadeColor
                     ctx.fillRect(chart.plotLeft + chart.slot * i, chart.topTop, chart.slot,
                                  chart.bottomTop + chart.bottomHeight - chart.topTop)
                 }

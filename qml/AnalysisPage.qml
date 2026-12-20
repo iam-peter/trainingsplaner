@@ -52,6 +52,10 @@ Page {
         }
     }
 
+    // In small windows the buttons at the right show their icons only,
+    // their names as tips, as in the week
+    readonly property bool compactBar: width < 1120
+
     header: AppToolBar {
         RowLayout {
             spacing: 8
@@ -83,21 +87,22 @@ Page {
                 visible: page.report !== null
                 enabled: page.report?.hasReport ?? false
                 iconName: "copy"
-                text: "Kopieren"
+                text: page.compactBar ? "" : "Kopieren"
                 toolTip: "Die Tabellen für eine Tabellenkalkulation kopieren"
                 onClicked: page.report.copyTables()
             }
             IconButton {
                 iconName: "printer"
-                text: "Drucken"
+                text: page.compactBar ? "" : "Drucken"
+                toolTip: page.compactBar ? "Drucken" : ""
                 enabled: page.report === null || page.report.hasReport
                 onClicked: page.report ? page.report.printReport() : analysisChart.printChart()
             }
             IconButton {
                 objectName: "saveAsButton"
                 iconName: "file-down"
-                text: "Speichern unter"
-                toolTip: page.report ? "Als PDF oder als CSV für eine Tabellenkalkulation" : "Die Grafik als PNG-Bild"
+                text: page.compactBar ? "" : "Speichern unter"
+                toolTip: (page.compactBar ? "Speichern unter. " : "") + (page.report ? "Als PDF oder als CSV für eine Tabellenkalkulation" : "Die Grafik als PNG-Bild")
                 enabled: page.report === null || page.report.hasReport
                 onClicked: page.report ? page.report.saveAs() : analysisChart.saveImage()
             }

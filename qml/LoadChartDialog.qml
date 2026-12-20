@@ -231,7 +231,8 @@ AppDialog {
                     { text: "Ideallinie: vom ersten Ist zum letzten Ziel", color: "#888888", style: "dot" },
                     { text: "dünn: geplante Wochen", color: "#888888", style: "thin" },
                     { text: "Balken: WH K1-7 Ziel in h / m / g, Punkte: Ist", color: "#5b6b7f", style: "bar" },
-                    { text: "schattiert: gesenkte Woche", color: "#b8c6d6", style: "bar" }
+                    // A little stronger than in the chart, to show on a small patch
+                    { text: "schattiert: gesenkte Woche", color: Qt.alpha(chart.shadeColor, 0.3), style: "bar" }
                 ].concat(chart.hasNorm ? [{ text: "Richtwert WH K1-7 je Woche (TMK 2018, im Mittel)",
                                             color: chart.normColor, style: "dash" }] : [])
                  .concat(chart.band && chart.band.has ? [{ text: chart.band.text, color: chart.bandColor, style: "bar" }] : [])
