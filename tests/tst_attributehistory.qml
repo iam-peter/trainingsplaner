@@ -7,8 +7,11 @@ import Trainingsplaner
 // button; a wrong row stops the save; reopened for another attribute the
 // dialog fits its own rows, not the last opening's
 Item {
+    id: window
     width: 1200
     height: 800
+
+    Component { id: pageComponent; AthletesPage { anchors.fill: parent } }
 
     AttributeHistoryDialog {
         id: dialog
@@ -122,6 +125,34 @@ Item {
             dialog.dirty = false
             dialog.close()
             tryCompare(dialog, "visible", false)
+        }
+
+        // Opened from the athlete's form: saving the history shows the new
+        // value there and leaves what was typed in the other fields
+        function test_formKeepsItsEdits() {
+            const id = Store.saveAthlete({ lastName: "Verlauf", firstName: "Vera", sex: 1, phone: "1" })
+            const page = createTemporaryObject(pageComponent, window)
+            page.select(id)
+            const phone = findChild(page, "phoneField")
+            phone.text = "22"
+            page.dirty = true
+            const history = findChild(page, "historyDialog")
+            history.edit(id, "Kader")
+            tryCompare(history, "opened", true)
+            compare(Store.saveAttributeHistory(id, "Kader", [{ from: "01.01.2020", to: "", text: "NK1" }]), "")
+            history.changed()
+            compare(phone.text, "22")
+            verify(page.dirty)
+            compare(findChild(page, "attr_Kader").editText, "NK1")
+            page.save()
+            const a = Store.athletes.find(x => x.id === id)
+            compare(a.phone, "22")
+            compare(a.attributes.Kader, "NK1")
+            history.dirty = false
+            history.close()
+            tryCompare(history, "visible", false)
+            page.select("")
+            Store.removeAthlete(id)
         }
     }
 }

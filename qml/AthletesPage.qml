@@ -43,6 +43,18 @@ Page {
             lastNameField.forceActiveFocus()
     }
 
+    // The attribute as stored now, its other fields as they are
+    function showAttribute(art) {
+        const a = Store.athletes.find(x => x.id === selectedId)
+        const wasDirty = dirty
+        for (let i = 0; a && i < attributeRepeater.count; ++i) {
+            const item = attributeRepeater.itemAt(i)
+            if (item.art === art)
+                item.value = a.attributes[art] || ""
+        }
+        dirty = wasDirty
+    }
+
     function save() {
         if (lastNameField.text.trim() === "") {
             nameMissing = true
@@ -385,7 +397,9 @@ Page {
 
     AttributeHistoryDialog {
         id: historyDialog
-        onChanged: page.select(page.selectedId)
+        objectName: "historyDialog"
+        // Only this attribute: the form's other fields may hold edits
+        onChanged: page.showAttribute(art)
     }
 
     AppDialog {
