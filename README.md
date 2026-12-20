@@ -258,6 +258,10 @@ stores the steps the same way. The rest is converted on import and export:
 | `ueb.ueb` 115 and 117, the totals K1–5 and K1–7 | not stored; computed again for an export |
 | `te_ueb` with `spi` "S", the ITP's weight steps, a row per weight | table `planned_steps`, a row per week and exercise |
 
+The files are Windows-1252 text. A character it lacks (the ş or ł of a
+name) goes out as `\uXXXX`, which an import here reads back; the old
+program shows it as `uXXXX`.
+
 The decimals of `spinfo` are those the old program came with; whoever
 changed them there has to set those numbers right after the import.
 

@@ -67,6 +67,7 @@ private slots:
     void printWithAllOptions();
     void exportRoundTrip();
     void importKeepsDeletions();
+    void exportOtherScripts();
     void lineNotes();
     void calendarEvents();
     void reportRoundTripAndPdf();
@@ -1488,6 +1489,62 @@ void TestCore::importKeepsDeletions()
     const Week w = Database::loadWeek(id, monday, Variant::Plan);
     QCOMPARE(w.sessions.size(), 2);
     QCOMPARE(w.sessions[0].entries.size(), 1);
+
+    Database::close();
+    QVERIFY(Database::open(first));
+}
+
+// Characters Windows-1252 lacks survive this program's own export, in
+// names, ids and deletions; a file of the old program is read as before
+void TestCore::exportOtherScripts()
+{
+    const QString first = Database::path();
+    const auto open = [this](const char *name) {
+        Database::close();
+        return Database::open(m_dir.filePath(QLatin1String(name)));
+    };
+    const auto file = [](const QString &text) { return BakImport::decode(BakExport::encode(text)); };
+    QVERIFY(open("scripts1.sqlite"));
+    Athlete a;
+    a.lastName = QStringLiteral("Yıldız");
+    a.firstName = QStringLiteral("Şahin");
+    // A literal escape of the user's own, a character beyond 16 bits
+    a.address = QStringLiteral("C:\\u0131 Łódź 😀 Grüße €");
+    const QString id = Database::saveAthlete(a);
+    Session s;
+    s.day = 1;
+    s.number = 1;
+    s.note = QStringLiteral("Σ 3×3");
+    const QDate monday(2026, 3, 2);
+    QVERIFY(Database::saveSession(id, monday, Variant::Plan, s));
+    const QString full = BakExport::exportText({BakExport::Filter::All, {}, {}, {}, {}});
+    QVERIFY(!BakExport::encode(full).contains('?'));
+
+    // Its own file again: the same athlete, not a second one
+    BakImport::Result r = BakImport::importText(file(full));
+    QVERIFY2(r.ok && r.errors.isEmpty(), qPrintable(r.summary()));
+    QCOMPARE(Database::athletes().size(), 1);
+    QTest::qWait(1100); // timestamps have whole seconds: delete after the change
+    QVERIFY(Database::removeSession(id, monday, Variant::Plan, 1, 1));
+    const QString later = BakExport::exportText({BakExport::Filter::All, {}, {}, {}, {}});
+
+    // On another computer, where the deletion finds its row too
+    QVERIFY(open("scripts2.sqlite"));
+    r = BakImport::importText(file(full));
+    QVERIFY2(r.ok && r.errors.isEmpty(), qPrintable(r.summary()));
+    QCOMPARE(Database::athletes().size(), 1);
+    const Athlete b = Database::athletes().first();
+    QCOMPARE(b.id, id);
+    QCOMPARE(b.lastName, a.lastName);
+    QCOMPARE(b.firstName, a.firstName);
+    QCOMPARE(b.address, a.address);
+    QCOMPARE(Database::loadWeek(id, monday, Variant::Plan).sessions.value(0).note, s.note);
+    r = BakImport::importText(file(later));
+    QVERIFY(Database::loadWeek(id, monday, Variant::Plan).sessions.isEmpty());
+
+    // Without this program's mark "\u" is a plain u, as MySQL reads it
+    const QString old = QStringLiteral("INSERT IGNORE INTO sp VALUES (\"\\u0131\")\r\n");
+    QCOMPARE(BakImport::parse(old).value(0).values.value(0).toString(), QStringLiteral("u0131"));
 
     Database::close();
     QVERIFY(Database::open(first));

@@ -19,7 +19,9 @@ namespace {
 class Scanner
 {
 public:
-    explicit Scanner(const QString &text) : m_text(text) {}
+    // Only files of this program (Tables::fileMark) have \uXXXX for a
+    // character Windows-1252 lacks; elsewhere \u is a plain u
+    explicit Scanner(const QString &text) : m_text(text), m_unicodeEscapes(text.contains(Tables::fileMark())) {}
 
     bool atEnd() const { return m_pos >= m_text.size(); }
 
@@ -90,6 +92,18 @@ public:
                     case 't': s += QLatin1Char('\t'); break;
                     case '0': s += QChar(0); break;
                     case 'Z': s += QChar(26); break;
+                    case 'u': {
+                        bool ok = false;
+                        const ushort u = m_unicodeEscapes && m_pos + 4 <= m_text.size()
+                                             ? QStringView(m_text).mid(m_pos, 4).toUShort(&ok, 16) : ushort(0);
+                        if (ok) {
+                            s += QChar(u);
+                            m_pos += 4;
+                        } else {
+                            s += esc;
+                        }
+                        break;
+                    }
                     default: s += esc; break;
                     }
                 } else if (ch == c) {
@@ -153,6 +167,7 @@ public:
 
 private:
     const QString &m_text;
+    const bool m_unicodeEscapes;
     qsizetype m_pos = 0;
 };
 

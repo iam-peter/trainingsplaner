@@ -15,6 +15,23 @@
 
 namespace {
 
+const char16_t kCp1252High[32] = {
+    0x20AC, 0, 0x201A, 0x0192, 0x201E, 0x2026, 0x2020, 0x2021, 0x02C6, 0x2030, 0x0160, 0x2039,
+    0x0152, 0, 0x017D, 0, 0, 0x2018, 0x2019, 0x201C, 0x201D, 0x2022, 0x2013, 0x2014,
+    0x02DC, 0x2122, 0x0161, 0x203A, 0x0153, 0, 0x017E, 0x0178};
+
+// The byte Windows-1252 has for a character, or -1
+int toCp1252(char16_t u)
+{
+    if (u < 0x80 || (u >= 0xA0 && u <= 0xFF))
+        return u;
+    for (int i = 0; i < 32; ++i) {
+        if (kCp1252High[i] != 0 && kCp1252High[i] == u)
+            return 0x80 + i;
+    }
+    return -1;
+}
+
 QString quote(const QVariant &v)
 {
     if (!v.isValid() || v.isNull())
@@ -31,7 +48,14 @@ QString quote(const QVariant &v)
         case '\r': out += QStringLiteral("\\r"); break;
         case '\t': out += QStringLiteral("\\t"); break;
         case 0: out += QStringLiteral("\\0"); break;
-        default: out += c;
+        default:
+            // What Windows-1252 lacks ("ş", "ł") goes out as \uXXXX, which
+            // BakImport reads back: as "?" it would change names, and the
+            // ids made from them into other athletes'
+            if (toCp1252(c.unicode()) < 0)
+                out += QStringLiteral("\\u%1").arg(uint(c.unicode()), 4, 16, QLatin1Char('0'));
+            else
+                out += c;
         }
     }
     out += QLatin1Char('"');
@@ -178,11 +202,6 @@ void appendTotals(QStringList &lines, const QString &owner, const QString &monda
     }
 }
 
-const char16_t kCp1252High[32] = {
-    0x20AC, 0, 0x201A, 0x0192, 0x201E, 0x2026, 0x2020, 0x2021, 0x02C6, 0x2030, 0x0160, 0x2039,
-    0x0152, 0, 0x017D, 0, 0, 0x2018, 0x2019, 0x201C, 0x201D, 0x2022, 0x2013, 0x2014,
-    0x02DC, 0x2122, 0x0161, 0x203A, 0x0153, 0, 0x017E, 0x0178};
-
 } // namespace
 
 namespace BakExport {
@@ -211,19 +230,8 @@ QByteArray encode(const QString &text)
     QByteArray out;
     out.reserve(text.size());
     for (const QChar c : text) {
-        const char16_t u = c.unicode();
-        if (u < 0x80 || (u >= 0xA0 && u <= 0xFF)) {
-            out.append(char(u));
-            continue;
-        }
-        char b = '?';
-        for (int i = 0; i < 32; ++i) {
-            if (kCp1252High[i] == u) {
-                b = char(0x80 + i);
-                break;
-            }
-        }
-        out.append(b);
+        const int b = toCp1252(c.unicode());
+        out.append(b < 0 ? '?' : char(b));
     }
     return out;
 }

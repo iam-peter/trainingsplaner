@@ -7,8 +7,8 @@
 
 // Writes data exports in the old program's format (see BakImport): for every
 // row a conditional DELETE and an "INSERT IGNORE INTO ... VALUES (...)", in
-// Windows-1252. Deleted rows go out with del = "Y", so the receiving side
-// removes them too.
+// Windows-1252, with \uXXXX for characters it lacks. Deleted rows go
+// out with del = "Y", so the receiving side removes them too.
 namespace BakExport {
 
 struct Filter
