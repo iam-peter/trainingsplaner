@@ -68,9 +68,22 @@ Page {
             chooseMaz(id)
     }
 
-    // Saves the MAZ form's edits; false when they cannot be saved, and
-    // the MAZ tab is shown with the reason
+    // Saves what is still being typed in the grid and the Laststufen, and
+    // the MAZ form's edits; false when something cannot be saved, and its
+    // tab is shown with the reason
     function leave() {
+        itpGrid.endEditing()
+        for (let i = 0; i < stepModel.count; ++i) {
+            const row = stepsList.itemAtIndex(i)
+            if (row)
+                row.commit()
+        }
+        const unread = firstDraft()
+        if (unread >= 0) {
+            (roMode ? roTabs : tabs).currentIndex = roMode ? 1 : 2
+            stepsList.positionViewAtIndex(unread, ListView.Contain)
+            return false
+        }
         if (mazPane.leave())
             return true
         roMode = false

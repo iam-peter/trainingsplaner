@@ -222,6 +222,40 @@ Item {
             Store.removeAthlete(id)
         }
 
+        // A number still being typed in the ITP or the Laststufen belongs to
+        // the project it was typed in
+        function test_typedPlanStays() {
+            const w = createTemporaryObject(mainComponent, null)
+            const id = Store.saveAthlete({ lastName: "Tippt", firstName: "Toni", sex: 0 })
+            w.athlete = id
+            findChild(w, "mainTabs").currentIndex = w.planningTab
+            const page = w.planningPage
+            page.showTab("itp")
+            const table = findChild(page, "itpTable"), week = page.fromMonday
+            const at = (r, c) => { const i = table.itemAtCell(Qt.point(c, r)); return i ? i.editor : null }
+            tryVerify(() => table.rows > 0)
+            waitForRendering(table)
+            table.focusCell(0, 0)
+            tryVerify(() => at(0, 0) !== null)
+            at(0, 0).text = "77"
+            verify(w.switchProject(() => Store.saveProjectAs(folder + "/tippt")))
+            compare(Plan.itpForWeek(id, week, 1).wh, 77)
+            verify(w.switchProject(() => Store.openProject(original)))
+            compare(Plan.itpForWeek(id, week, 1).wh, 77)
+
+            page.showTab("laststufen")
+            const list = findChild(page, "stepsList")
+            tryVerify(() => findChild(list, "steps0") !== null)
+            const field = findChild(list, "steps0")
+            field.text = "80/x"
+            verify(!w.saveAll())
+            compare(field.text, "80/x")
+            field.text = "80/3/2"
+            verify(w.saveAll())
+            compare(Plan.plannedSteps(id, 1, week, 1)[0].text, "80/3/2")
+            Store.removeAthlete(id)
+        }
+
         // "Änderungen seit" starts at the last export that missed nothing,
         // each project's own
         function test_lastExport() {
