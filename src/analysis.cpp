@@ -45,15 +45,17 @@ QList<Database::WeightLine> fromWeekBest(QList<Database::WeightLine> lines, int 
 {
     if (percent <= 0)
         return lines;
-    QMap<QPair<QDate, int>, int> best;
+    QMap<QPair<QDate, int>, double> best;
     for (const Database::WeightLine &l : std::as_const(lines)) {
-        int &b = best[{l.monday, l.exercise}];
-        for (const Step &st : l.steps)
-            b = qMax(b, st.kg);
+        double &b = best[{l.monday, l.exercise}];
+        for (const Step &st : l.steps) {
+            if (Steps::validReps(st) > 0)
+                b = qMax(b, st.kg);
+        }
     }
     QList<Database::WeightLine> kept;
     for (Database::WeightLine l : std::as_const(lines)) {
-        const int b = best.value({l.monday, l.exercise});
+        const double b = best.value({l.monday, l.exercise});
         QList<Step> steps;
         for (const Step &st : std::as_const(l.steps)) {
             if (st.kg * 100 >= percent * b)
@@ -171,8 +173,8 @@ Section section(const Params &p)
         auto scale = [&](double kg) { return has(kg) && r.percent ? kg * 100.0 / refKg : kg; };
 
         QList<Step> allSteps;
-        double whSum = 0, tonnage = 0, sets = 0, anwSum = 0;
-        QList<QPair<int, int>> attempts; // (kg, set size), one per repetition
+        double whSum = 0, tonnage = 0, sets = 0, setReps = 0, anwSum = 0;
+        QList<QPair<double, int>> attempts; // (kg, set size), one per valid repetition
         for (int i = 0; i < p.weeks; ++i) {
             const WeekBucket b = it.value().value(i);
             if (s.excluded[i]) {
@@ -188,29 +190,33 @@ Section section(const Params &p)
                 r.anw.append(none);
                 if (b.hasTarget && t.wh > 0) {
                     whSum += t.wh;
-                    tonnage += double(t.wh) * t.mhg;
+                    tonnage += t.wh * t.mhg;
                 }
                 continue;
             }
             const Stats st = Steps::compute(b.steps);
+            allSteps += b.steps;
+            // The set size is that of the sets done, failed attempts and all,
+            // as in the old program
+            int weekSets = 0, weekReps = 0;
+            for (const Step &x : b.steps) {
+                weekSets += x.sets;
+                weekReps += x.reps * x.sets;
+                for (int k = 0; k < Steps::validReps(x); ++k)
+                    attempts.append({x.kg, x.reps});
+            }
+            sets += weekSets;
+            setReps += weekReps;
             if (st.wh == 0) {
                 r.wh.append(none); r.mhg.append(none); r.bw.append(none); r.sg.append(none); r.anw.append(none);
                 continue;
             }
-            int weekSets = 0;
-            for (const Step &x : b.steps) {
-                weekSets += x.sets;
-                for (int k = 0; k < x.reps * x.sets; ++k)
-                    attempts.append({x.kg, x.reps});
-            }
-            allSteps += b.steps;
             whSum += st.wh;
             tonnage += st.tonnage;
-            sets += weekSets;
             r.wh.append(st.wh);
             r.mhg.append(scale(st.tonnage / st.wh));
             r.bw.append(scale(st.bw));
-            r.sg.append(weekSets > 0 ? double(st.wh) / weekSets : none);
+            r.sg.append(weekSets > 0 ? double(weekReps) / weekSets : none);
             r.anw.append(double(b.sessions.size()));
             anwSum += b.sessions.size();
         }
@@ -235,7 +241,7 @@ Section section(const Params &p)
             }
             r.mhgTop30 = n > 0 ? scale(kgSum / n) : none;
             r.sgTop30 = n > 0 ? sgSum / n : none;
-            r.sgMean = sets > 0 ? whSum / sets : none;
+            r.sgMean = sets > 0 ? setReps / sets : none;
             int failed = 0;
             for (const Step &x : allSteps)
                 failed += x.failed;
@@ -258,7 +264,7 @@ Section section(const Params &p)
 LoadTable loadTable(const QString &athleteId, Variant variant, int exercise, const QDate &from, int weeks)
 {
     LoadTable t;
-    QMap<int, QList<int>> byKg;
+    QMap<double, QList<int>> byKg;
     for (int i = 0; i < weeks; ++i)
         t.weeks.append(from.addDays(7 * i));
     if (weeks <= 0)
@@ -267,10 +273,12 @@ LoadTable loadTable(const QString &athleteId, Variant variant, int exercise, con
                                                                   from.addDays(7 * (weeks - 1)))) {
         const int w = int(from.daysTo(u.monday) / 7);
         for (const Step &s : u.steps) {
+            if (Steps::validReps(s) == 0)
+                continue;
             QList<int> &row = byKg[s.kg];
             if (row.isEmpty())
                 row = QList<int>(weeks, 0);
-            row[w] += s.reps * s.sets;
+            row[w] += Steps::validReps(s);
         }
     }
     for (auto it = byKg.cend(); it != byKg.cbegin();) {
@@ -288,7 +296,7 @@ LoadTable loadTable(const QString &athleteId, Variant variant, int exercise, con
 QList<SetSizeBests> bestBySetSize(const QString &athleteId, Variant variant, const QDate &from, int weeks,
                                   const QList<QDate> &skip, int minWeekBest)
 {
-    QMap<int, QList<int>> best;
+    QMap<int, QList<double>> best;
     if (weeks <= 0)
         return {};
     for (const Database::WeightLine &l : fromWeekBest(
@@ -298,9 +306,9 @@ QList<SetSizeBests> bestBySetSize(const QString &athleteId, Variant variant, con
         for (const Step &st : l.steps) {
             if (st.reps < 1 || st.reps > 10 || st.kg <= 0 || st.sets <= st.failed)
                 continue;
-            QList<int> &kg = best[l.exercise];
+            QList<double> &kg = best[l.exercise];
             if (kg.isEmpty())
-                kg = QList<int>(10, 0);
+                kg = QList<double>(10, 0);
             kg[st.reps - 1] = qMax(kg[st.reps - 1], st.kg);
         }
     }

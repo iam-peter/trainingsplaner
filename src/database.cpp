@@ -1,5 +1,6 @@
 #include "database.h"
 
+#include "steps.h"
 #include "tables.h"
 
 #include <QDateTime>
@@ -12,6 +13,8 @@
 #include <QVariant>
 
 #include <algorithm>
+#include <cmath>
+#include <tuple>
 
 namespace {
 
@@ -47,10 +50,11 @@ bool execSql(const QString &sql)
 }
 
 // The tables' layout (sql/schema.sql); meta.schema says which one a
-// database file has. Layout 1 was version 0.3.0's, with German names.
-// Raise it with every change to the tables: a file of another layout is
-// not opened.
-constexpr int kSchemaVersion = 2;
+// database file has. Layout 1 was version 0.3.0's, with German names;
+// layout 2 had whole kilos and imported rows as the old program's files
+// had them, and migrateFrom2() turns it into this one. Raise it with every
+// change to the tables: a file of any other layout is not opened.
+constexpr int kSchemaVersion = 3;
 
 // The statements of an SQL file, without comments, split at the
 // semicolons outside of quotes (Qt runs one statement at a time)
@@ -106,6 +110,130 @@ int fileSchemaVersion()
     if (!q.exec(QStringLiteral("SELECT value FROM meta WHERE key = 'schema'")) || !q.next())
         return 0;
     return q.value(0).toInt();
+}
+
+// The file as it was goes beside it before its layout changes:
+// "plan.schema2.sqlite" for "plan.sqlite"
+bool backUpBeforeMigration(const QString &path, int version)
+{
+    const QFileInfo f(path);
+    const QString copy = f.dir().filePath(QStringLiteral("%1.schema%2.%3").arg(f.completeBaseName()).arg(version).arg(f.suffix()));
+    if (QFileInfo::exists(copy))
+        return true; // of an earlier try
+    QSqlQuery q(db());
+    q.prepare(QStringLiteral("VACUUM INTO ?"));
+    q.addBindValue(copy);
+    return exec(q);
+}
+
+// Layout 2 kept rows imported from the old program (changed_by is then its
+// user, never "local") as its files have them: weights times 10 or 100,
+// framework plans under the plain macrocycle id, the complexes as
+// exercises 101-107, planned steps among the sessions as variant S. The
+// columns of kilos are INTEGER in such a file and stay so; SQLite keeps
+// 62.5 in them all the same.
+bool migrateFrom2()
+{
+    const QString imported = QStringLiteral("COALESCE(changed_by, '') <> 'local'");
+    QStringList sql = {
+        QStringLiteral("UPDATE competitions SET body_weight = body_weight / 100.0, snatch1 = snatch1 / 10.0,"
+                       " snatch2 = snatch2 / 10.0, snatch3 = snatch3 / 10.0, clean_jerk1 = clean_jerk1 / 10.0,"
+                       " clean_jerk2 = clean_jerk2 / 10.0, clean_jerk3 = clean_jerk3 / 10.0, total = total / 10.0"
+                       " WHERE ") + imported,
+        QStringLiteral("UPDATE macrocycle_athletes SET target_snatch = target_snatch / 10.0,"
+                       " target_clean_jerk = target_clean_jerk / 10.0, competition_snatch = competition_snatch / 10.0,"
+                       " competition_clean_jerk = competition_clean_jerk / 10.0 WHERE ") + imported,
+        QStringLiteral("UPDATE week_targets SET mean_weight = mean_weight / 10.0, top_weight = top_weight / 10.0 WHERE ")
+            + imported,
+        // The totals K1-5 (115) and K1-7 (117) follow from the complexes
+        QStringLiteral("UPDATE OR IGNORE week_targets SET exercise = 100 - exercise WHERE exercise BETWEEN 101 AND 107"),
+        QStringLiteral("DELETE FROM week_targets WHERE exercise > 100"),
+    };
+    QSqlQuery kinds(db());
+    if (!kinds.exec(QStringLiteral("SELECT DISTINCT kind FROM athlete_info WHERE number IS NOT NULL AND ") + imported))
+        return false;
+    QSqlQuery scale(db());
+    while (kinds.next()) {
+        const int decimals = Tables::infoDecimals(kinds.value(0).toString());
+        if (decimals == 0)
+            continue;
+        scale.prepare(QStringLiteral("UPDATE athlete_info SET number = number / ? WHERE kind = ? AND ") + imported);
+        scale.addBindValue(std::pow(10.0, decimals));
+        scale.addBindValue(kinds.value(0));
+        if (!exec(scale))
+            return false;
+    }
+    for (const QString &s : std::as_const(sql)) {
+        if (!execSql(s))
+            return false;
+    }
+
+    // Planned steps: the old program has a row per weight, in the order of
+    // day and number, also for weights without reps
+    QSqlQuery q(db());
+    if (!q.exec(QStringLiteral("SELECT athlete_id, monday, exercise, content, changed_by, changed_at FROM session_entries"
+                               " WHERE variant = 'S' ORDER BY athlete_id, monday, exercise, day, number")))
+        return false;
+    struct Plan { QList<Step> steps; QVariant by; QString at; };
+    QMap<QStringList, Plan> plans;
+    while (q.next()) {
+        Plan &p = plans[{q.value(0).toString(), q.value(1).toString(), q.value(2).toString()}];
+        for (const Step &s : Steps::parse(q.value(3).toString())) {
+            if (s.reps > 0 && s.sets > 0)
+                p.steps.append(s);
+        }
+        p.by = q.value(4);
+        p.at = qMax(p.at, q.value(5).toString());
+    }
+    for (auto it = plans.cbegin(); it != plans.cend(); ++it) {
+        if (it->steps.isEmpty())
+            continue;
+        QSqlQuery ins(db());
+        ins.prepare(QStringLiteral("INSERT OR IGNORE INTO planned_steps (owner, monday, exercise, steps, changed_by,"
+                                   " changed_at) VALUES (?, ?, ?, ?, ?, ?)"));
+        for (const QString &k : it.key())
+            ins.addBindValue(k);
+        ins.addBindValue(Steps::format(it->steps));
+        ins.addBindValue(it->by);
+        ins.addBindValue(it->at);
+        if (!exec(ins))
+            return false;
+    }
+    if (!execSql(QStringLiteral("DELETE FROM session_entries WHERE variant = 'S'")))
+        return false;
+
+    // A framework plan made here under the same macrocycle stays
+    for (const QString &table : {QStringLiteral("weeks"), QStringLiteral("week_targets"), QStringLiteral("planned_steps")}) {
+        const QString plain = QStringLiteral(" WHERE owner IN (SELECT id FROM macrocycles)"
+                                             " AND owner NOT IN (SELECT id FROM athletes)");
+        if (!execSql(QStringLiteral("UPDATE OR IGNORE %1 SET owner = '#' || owner").arg(table) + plain)
+            || !execSql(QStringLiteral("DELETE FROM %1").arg(table) + plain))
+            return false;
+    }
+
+    // Steps written here had three digits for the reps; that reads the
+    // same now but for sets of 100 and more
+    for (const auto &[table, column, where] :
+         {std::tuple("session_entries", "content", "kind = 0 AND "), std::tuple("planned_steps", "steps", "")}) {
+        if (!q.exec(QStringLiteral("SELECT rowid, %1 FROM %2 WHERE %3changed_by = 'local'")
+                        .arg(QLatin1String(column), QLatin1String(table), QLatin1String(where))))
+            return false;
+        QList<QPair<qlonglong, QString>> changed;
+        while (q.next()) {
+            const QString now = Steps::fromWholeKilos(q.value(1).toString());
+            if (now != q.value(1).toString())
+                changed.append({q.value(0).toLongLong(), now});
+        }
+        for (const auto &[row, text] : std::as_const(changed)) {
+            QSqlQuery upd(db());
+            upd.prepare(QStringLiteral("UPDATE %1 SET %2 = ? WHERE rowid = ?").arg(QLatin1String(table), QLatin1String(column)));
+            upd.addBindValue(text);
+            upd.addBindValue(row);
+            if (!exec(upd))
+                return false;
+        }
+    }
+    return execSql(QStringLiteral("UPDATE meta SET value = '3' WHERE key = 'schema'"));
 }
 
 QString dateString(const QDate &d)
@@ -337,11 +465,21 @@ bool open(const QString &path, QString *error, bool existingOnly)
     QString failure;
     if (existingOnly && version == 0)
         failure = QStringLiteral("Die Datei ist kein Projekt des Trainingsplaners.");
-    else if (version != 0 && version != kSchemaVersion)
+    else if (version != 0 && version != 2 && version != kSchemaVersion)
         failure = QStringLiteral("Die Datenbank stammt von einer anderen Version des Trainingsplaners.");
     // Missing tables are created, existing ones stay as they are
-    else if (!runSqlFile(QStringLiteral("schema.sql")))
+    else if ((version == 2 && !backUpBeforeMigration(path, version)) || !runSqlFile(QStringLiteral("schema.sql")))
         failure = g_lastError;
+    if (failure.isEmpty() && version == 2) {
+        d.transaction();
+        const bool migrated = migrateFrom2();
+        if (!migrated || !d.commit()) {
+            if (g_lastError.isEmpty())
+                g_lastError = d.lastError().text();
+            failure = QStringLiteral("Die Datenbank konnte nicht umgestellt werden: ") + g_lastError;
+            d.rollback();
+        }
+    }
     if (!failure.isEmpty()) {
         g_lastError = failure;
         if (error)

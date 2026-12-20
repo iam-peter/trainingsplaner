@@ -29,10 +29,10 @@ Frame {
         const prev = context.previous && context.previous.perExercise ? context.previous.perExercise[String(exercise)] : undefined
         if (prev && !prev.empty)
             parts.push("Vorwoche" + (context.previous.variant === "P" ? " (Plan)" : "") + "  WH " + prev.wh
-                       + " · MHG " + prev.mhg + " · BW " + prev.bw)
+                       + " · MHG " + prev.mhg + " · BW " + prev.bwText)
         const itp = context.target && context.target.perExercise ? context.target.perExercise[String(exercise)] : undefined
         if (itp)
-            parts.push("ITP  WH " + itp.wh + " · MHG " + itp.mhg + " · BW " + itp.bw)
+            parts.push("ITP  WH " + itp.wh + " · MHG " + itp.mhgText + " · BW " + itp.bwText)
         return parts.join("      ")
     }
 
@@ -267,7 +267,7 @@ Frame {
                 objectName: "figures"
                 text: "WH " + (editor.entryStats.wh || 0) + " (" + (editor.week ? editor.week.wh : 0) + ")"
                       + " · MHG " + (editor.entryStats.mhg || 0) + " (" + (editor.week ? editor.week.mhg : 0) + ")"
-                      + " · BW " + (editor.entryStats.bw || 0) + " (" + (editor.week ? editor.week.bw : 0) + ")"
+                      + " · BW " + (editor.entryStats.bwText || "0") + " (" + (editor.week ? editor.week.bwText : "0") + ")"
                       + (editor.entryStats.repsSets ? " " + editor.entryStats.repsSets : "")
                 font.bold: true
                 font.pixelSize: 12

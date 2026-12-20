@@ -52,6 +52,11 @@ private slots:
     void bakParser();
     void importAndMerge();
     void oldFormatColumns();
+    void oldFormatConversion();
+    void ownOlderFile();
+    void migrateLayout2();
+    void halfKilos();
+    void failedReps();
     void otherLayoutRefused();
     void projectFilesOnly();
     void saveAndLoadSession();
@@ -290,13 +295,13 @@ void TestCore::youthRules()
     QCOMPARE(total(1, 16, QStringLiteral("+77")), 139);
 }
 
-// With 2.5 kg steps the weights are stored as 70, 72, 75, 77: rises of 2
-// and 3 are one jump of 2.5, and the proposals stay on that grid
+// Lines from before half kilos have 2.5 kg steps as 70, 72, 75, 77: rises
+// of 2 and 3 are one jump of 2.5, and the proposals return to the grid
 void TestCore::jumpOnHalfGrid()
 {
-    auto line = [](std::initializer_list<int> kgs) {
+    auto line = [](std::initializer_list<double> kgs) {
         QList<Step> l;
-        for (int kg : kgs)
+        for (double kg : kgs)
             l.append(Step{kg, 3, 1, 0});
         return l;
     };
@@ -305,8 +310,10 @@ void TestCore::jumpOnHalfGrid()
     QCOMPARE(Steps::usualJump({line({60, 65, 70}), line({70, 75})}), 5.0);
     QCOMPARE(Steps::usualJump({line({60, 67, 75, 82, 90})}), 7.5);
     QCOMPARE(Steps::usualJump({}), 0.0);
-    QCOMPARE(Steps::proposedWeight(80, 2.5), 82);
+    QCOMPARE(Steps::proposedWeight(80, 2.5), 82.5);
     QCOMPARE(Steps::proposedWeight(82, 2.5), 85);
+    QCOMPARE(Steps::proposedWeight(82.5, 2.5), 85);
+    QCOMPARE(Steps::usualJump({line({70, 72.5, 75, 77.5})}), 2.5);
     QCOMPARE(Steps::proposedWeight(72, 5), 77);
     QCOMPARE(Steps::proposedWeight(100, 5), 105);
     QCOMPARE(Steps::proposedWeight(42, 3), 45);
@@ -463,7 +470,7 @@ void TestCore::oldFormatColumns()
         "INSERT IGNORE INTO maz VALUES (\"m_alt\",\"N\",\"2024-05-01 10:00:00\",NOW(),\"trainer\","
         "\"0\",\"Alt-MAZ\",\"AM\",\"2024-05-06\",\"2024-06-24\",NULL,NULL,NULL)\n"
         "INSERT IGNORE INTO maz_sp VALUES (\"m_alt\",\"alt_otto\",\"N\",\"2024-05-01 10:00:00\",NOW(),"
-        "\"trainer\",\"73\",\"80\",\"100\",NULL,NULL,\"N\",NULL)\n");
+        "\"trainer\",\"73\",\"800\",\"1000\",NULL,NULL,\"N\",NULL)\n");
     BakImport::Result r = BakImport::importText(file);
     QVERIFY2(r.ok && r.errors.isEmpty(), qPrintable(r.summary()));
 
@@ -479,7 +486,8 @@ void TestCore::oldFormatColumns()
     // Saving the athlete's MAZ data keeps the imported choice
     MazAthlete ma = Planning::mazAthletes(QStringLiteral("m_alt")).value(0);
     QVERIFY(!ma.selected);
-    ma.targetSnatch = 82;
+    QCOMPARE(ma.targetSnatch, 80.0);
+    ma.targetSnatch = 82.5;
     QVERIFY(Planning::saveMazAthlete(ma));
     QVERIFY(!Planning::mazAthletes(QStringLiteral("m_alt")).value(0).selected);
 
@@ -488,7 +496,7 @@ void TestCore::oldFormatColumns()
     f.mode = BakExport::Filter::Maz;
     f.mazId = QStringLiteral("m_alt");
     const QString maz = BakExport::exportText(f);
-    QVERIFY2(maz.contains(QStringLiteral("\"82\",\"100\",NULL,NULL,\"N\"")), qPrintable(maz));
+    QVERIFY2(maz.contains(QStringLiteral("\"825\",\"1000\",NULL,NULL,\"N\"")), qPrintable(maz));
     f = {};
     f.mode = BakExport::Filter::AthleteWeeks;
     f.athleteId = QStringLiteral("alt_otto");
@@ -513,6 +521,357 @@ void TestCore::oldFormatColumns()
 
     QVERIFY(Planning::removeMaz(QStringLiteral("m_alt")));
     QVERIFY(Database::removeAthlete(QStringLiteral("alt_otto")));
+}
+
+namespace {
+
+// What the old program writes for a framework plan, an ITP, competitions
+// and day info: weights in tenths (the body weight in hundredths), the
+// RO under the plain MAZ id, K1-K7 as 101-107 with their totals 115 and
+// 117, planned steps as te_ueb rows with spi "S", one per weight
+QString oldPlanFile()
+{
+    const QString tail = QStringLiteral("\"N\",\"2024-05-01 10:00:00\",NOW(),\"trainer\",");
+    auto row = [&](const QString &table, const QString &key, const QString &rest) {
+        return QStringLiteral("INSERT IGNORE INTO %1 VALUES (%2,%3%4)\r\n").arg(table, key, tail, rest);
+    };
+    const QString w = QStringLiteral("\"2024-05-06\"");
+    return row(QStringLiteral("sp"), QStringLiteral("\"alt_olga\""), QStringLiteral("\"Alt\",\"Olga\",\"1\",NULL,NULL,NULL"))
+        + row(QStringLiteral("te_ueb"), QStringLiteral("\"alt_olga\",%1,\"4\",\"5\",\"1\",\"S\"").arg(w),
+              QStringLiteral("\"1\",\"062503020\",\"0\",\"0\""))
+        + row(QStringLiteral("te_ueb"), QStringLiteral("\"alt_olga\",%1,\"4\",\"4\",\"1\",\"S\"").arg(w),
+              QStringLiteral("\"1\",\"060003020;060002010\",\"0\",\"0\""))
+        + row(QStringLiteral("te_ueb"), QStringLiteral("\"alt_olga\",%1,\"4\",\"6\",\"1\",\"S\"").arg(w),
+              QStringLiteral("\"1\",\"065000000\",\"0\",\"0\""))
+        + row(QStringLiteral("te_ueb"), QStringLiteral("\"alt_olga\",%1,\"1\",\"1\",\"1\",\"I\"").arg(w),
+              QStringLiteral("\"1\",\"062503020;072501021\",\"0\",\"0\""))
+        + row(QStringLiteral("wo"), QStringLiteral("\"m_olga\",%1").arg(w), QStringLiteral("\"2\",\"HWK\",NULL,NULL,NULL,NULL"))
+        + row(QStringLiteral("ueb"), QStringLiteral("\"m_olga\",%1,\"1\",\"S\"").arg(w),
+              QStringLiteral("NULL,\"725\",\"800\",\"2\",\"3\""))
+        + row(QStringLiteral("ueb"), QStringLiteral("\"alt_olga\",%1,\"101\",\"S\"").arg(w), QStringLiteral("\"70\",NULL,NULL,NULL,NULL"))
+        + row(QStringLiteral("ueb"), QStringLiteral("\"alt_olga\",%1,\"106\",\"S\"").arg(w), QStringLiteral("\"30\",NULL,NULL,NULL,NULL"))
+        + row(QStringLiteral("ueb"), QStringLiteral("\"alt_olga\",%1,\"115\",\"S\"").arg(w), QStringLiteral("\"70\",NULL,NULL,NULL,NULL"))
+        + row(QStringLiteral("ueb"), QStringLiteral("\"alt_olga\",%1,\"117\",\"S\"").arg(w), QStringLiteral("\"100\",NULL,NULL,NULL,NULL"))
+        + row(QStringLiteral("spinfo"), QStringLiteral("\"alt_olga\",\"KG\",%1,\"08:00:00\"").arg(w), QStringLiteral("NULL,NULL,\"6345\""))
+        + row(QStringLiteral("spinfo"), QStringLiteral("\"alt_olga\",\"KF\",%1,\"08:00:00\"").arg(w), QStringLiteral("NULL,NULL,\"185\""))
+        + row(QStringLiteral("spinfo"), QStringLiteral("\"alt_olga\",\"KH\",%1,\"08:00:00\"").arg(w), QStringLiteral("NULL,NULL,\"168\""))
+        + row(QStringLiteral("wk"), QStringLiteral("\"alt_olga\",\"2024-05-11\",\"00:00:00\""),
+              QStringLiteral("\"0\",\"Turnier\",\"Ort\",\"6350\",\"600\",\"-625\",\"625\",\"800\",NULL,NULL,\"1425\",NULL"))
+        + row(QStringLiteral("maz"), QStringLiteral("\"m_olga\""),
+              QStringLiteral("\"1\",\"Olga-MAZ\",\"OM\",\"2024-05-06\",\"2024-06-24\",NULL,NULL,NULL"))
+        + row(QStringLiteral("maz_sp"), QStringLiteral("\"m_olga\",\"alt_olga\""),
+              QStringLiteral("\"64\",\"725\",\"900\",\"700\",\"875\",\"Y\",NULL"));
+}
+
+// What oldPlanFile() means, as this program has it
+void checkOldPlan()
+{
+    const QString id = QStringLiteral("alt_olga"), maz = QStringLiteral("m_olga");
+    const QDate w(2024, 5, 6);
+    // The steps by weight, without the weight that has no reps
+    QCOMPARE(Planning::plannedSteps(id, 1, w, w).value(w),
+             (QList<Step>{{60, 3, 2, 0}, {60, 2, 1, 0}, {62.5, 3, 2, 0}}));
+    QSqlQuery q;
+    QVERIFY(q.exec(QStringLiteral("SELECT COUNT(*) FROM session_entries WHERE variant = 'S'")) && q.next());
+    QCOMPARE(q.value(0).toInt(), 0);
+    const Week week = Database::loadWeek(id, w, Variant::Actual);
+    QCOMPARE(week.sessions.value(0).entries.value(0).steps, (QList<Step>{{62.5, 3, 2, 0}, {72.5, 1, 2, 1}}));
+
+    const QList<WeekTarget> ro = Planning::targets(Planning::roOwner(maz), w, w);
+    QCOMPARE(ro.size(), 1);
+    QCOMPARE(ro[0].mhg, 72.5);
+    QCOMPARE(ro[0].bw, 80.0);
+    QCOMPARE(ro[0].bwReps, 2);
+    QCOMPARE(Planning::meta(Planning::roOwner(maz), w, w).value(0).position, QStringLiteral("HWK"));
+    QVERIFY(Planning::targets(maz, w, w).isEmpty());
+
+    QMap<int, int> complexes;
+    for (const WeekTarget &t : Planning::targets(id, w, w))
+        complexes.insert(t.exercise, t.wh);
+    QCOMPARE(complexes, (QMap<int, int>{{-1, 70}, {-6, 30}}));
+
+    auto number = [&](const char *kind) {
+        const QList<Database::InfoRecord> r = Database::infoRecords(id, QString::fromLatin1(kind));
+        return r.isEmpty() ? 0.0 : r[0].number;
+    };
+    QCOMPARE(number("KG"), 63.45);
+    QCOMPARE(number("KF"), 18.5);
+    QCOMPARE(number("KH"), 168.0);
+
+    const Competition c = Competitions::forAthlete(id).value(0);
+    QCOMPARE(c.bodyWeight, 63.5);
+    QCOMPARE(c.snatch[1], -62.5);
+    QCOMPARE(c.bestSnatch(), 62.5);
+    QCOMPARE(c.total(), 142.5);
+    const MazAthlete a = Planning::mazAthletes(maz).value(0);
+    QCOMPARE(a.weightClass, 64);
+    QCOMPARE(a.targetSnatch, 72.5);
+    QCOMPARE(a.compCleanJerk, 87.5);
+}
+
+} // namespace
+
+void TestCore::oldFormatConversion()
+{
+    const QString id = QStringLiteral("alt_olga");
+    const QString first = Database::path();
+    Database::close();
+    QVERIFY(Database::open(m_dir.filePath(QStringLiteral("convert.sqlite"))));
+    BakImport::Result r = BakImport::importText(oldPlanFile());
+    QVERIFY2(r.ok && r.errors.isEmpty() && r.notes.isEmpty(), qPrintable(r.summary()));
+    checkOldPlan();
+    if (QTest::currentTestFailed())
+        return;
+
+    // Out again as the old program has it
+    const QString full = BakExport::exportText({BakExport::Filter::All, {}, {}, {}, {}});
+    for (const char *part : {
+             "INTO te_ueb VALUES (\"alt_olga\",\"2024-05-06\",\"1\",\"1\",\"1\",\"S\",\"N\",",
+             "\"060003020;060002010;062503020\"", "\"6350\",\"600\",\"-625\",\"625\",\"800\",NULL,NULL,\"1425\"",
+             "INTO wo VALUES (\"m_olga\",", "INTO ueb VALUES (\"m_olga\",\"2024-05-06\",\"1\",\"S\"", "\"725\",\"800\",\"2\",\"3\"",
+             "INTO ueb VALUES (\"alt_olga\",\"2024-05-06\",\"101\",\"S\"", "\"2024-05-06\",\"106\",\"S\"",
+             "\"6345\"", "\"185\"", "\"168\"", "\"64\",\"725\",\"900\",\"700\",\"875\",\"Y\"",
+             // All its rows of the week and exercise make way
+             "DELETE FROM te_ueb WHERE spid=\"alt_olga\" AND wodate=\"2024-05-06\" AND pos=\"1\" AND spi=\"S\" AND"})
+        QVERIFY2(full.contains(QLatin1String(part)), part);
+    QVERIFY(!full.contains(QLatin1String("itp_ls")));
+    // The totals follow the complexes
+    for (const char *total : {"\\(\"alt_olga\",\"2024-05-06\",\"115\",\"S\",\"N\",[^\r]*\"local\",\"70\",NULL",
+                              "\\(\"alt_olga\",\"2024-05-06\",\"117\",\"S\",\"N\",[^\r]*\"local\",\"100\",NULL"})
+        QVERIFY2(QRegularExpression(QLatin1String(total)).match(full).hasMatch(), total);
+
+    // Deletions: the steps, a complex and the RO's week
+    QTest::qWait(1100);
+    const QDateTime since = QDateTime::currentDateTime();
+    const QDate w(2024, 5, 6);
+    QVERIFY(Planning::setPlannedSteps(id, 1, w, {}));
+    WeekTarget k6;
+    k6.monday = w;
+    k6.exercise = -6;
+    QVERIFY(Planning::setTarget(id, k6));
+    QVERIFY(Planning::removeMaz(QStringLiteral("m_olga")));
+    const QString delta = BakExport::exportText({BakExport::Filter::ChangedSince, since, {}, {}, {}});
+    QVERIFY(delta.contains(QLatin1String("(\"alt_olga\",\"2024-05-06\",\"1\",\"1\",\"1\",\"S\",\"Y\",")));
+    QVERIFY(delta.contains(QLatin1String("(\"alt_olga\",\"2024-05-06\",\"106\",\"S\",\"Y\",")));
+    QVERIFY(delta.contains(QLatin1String("(\"m_olga\",\"2024-05-06\",\"1\",\"S\",\"Y\",")));
+    QVERIFY(QRegularExpression(QStringLiteral("\"117\",\"S\",\"N\",[^\r]*\"local\",\"70\",")).match(delta).hasMatch());
+
+    // Both into another database: the same data, then the deletions
+    Database::close();
+    QVERIFY(Database::open(m_dir.filePath(QStringLiteral("convert2.sqlite"))));
+    r = BakImport::importText(BakImport::decode(BakExport::encode(full)));
+    QVERIFY2(r.ok && r.errors.isEmpty(), qPrintable(r.summary()));
+    checkOldPlan();
+    if (QTest::currentTestFailed())
+        return;
+    r = BakImport::importText(delta);
+    QVERIFY2(r.ok && r.errors.isEmpty(), qPrintable(r.summary()));
+    QVERIFY(Planning::plannedSteps(id, 1, w, w).isEmpty());
+    QCOMPARE(Planning::targets(id, w, w).size(), 1);
+    QVERIFY(Planning::targets(Planning::roOwner(QStringLiteral("m_olga")), w, w).isEmpty());
+    QVERIFY(Planning::meta(Planning::roOwner(QStringLiteral("m_olga")), w, w).isEmpty());
+    QVERIFY(Planning::mazList().isEmpty());
+
+    // Totals without any complex cannot be kept, and the import says so
+    r = BakImport::importText(QStringLiteral(
+        "INSERT IGNORE INTO ueb VALUES (\"alt_olga\",\"2024-05-13\",\"117\",\"S\",\"N\","
+        "\"2024-05-01 10:00:00\",NOW(),\"trainer\",\"100\",NULL,NULL,NULL,NULL)\n"));
+    QCOMPARE(r.notes.size(), 1);
+
+    Database::close();
+    QVERIFY(Database::open(first));
+}
+
+// A file this program wrote before layout 3 has its own rows as stored,
+// and those once imported as the old program had them
+void TestCore::ownOlderFile()
+{
+    const QString first = Database::path();
+    Database::close();
+    QVERIFY(Database::open(m_dir.filePath(QStringLiteral("older.sqlite"))));
+    const BakImport::Result r = BakImport::importText(QStringLiteral(
+        "INSERT IGNORE INTO wk VALUES (\"a\",\"2026-05-11\",\"00:00:00\",\"N\",\"2026-05-01 10:00:00\",NOW(),\"local\","
+        "\"0\",\"T\",\"O\",\"63.5\",\"60\",NULL,NULL,\"80\",NULL,NULL,\"140\",NULL)\n"
+        "INSERT IGNORE INTO wk VALUES (\"a\",\"2024-05-11\",\"00:00:00\",\"N\",\"2024-05-01 10:00:00\",NOW(),\"trainer\","
+        "\"0\",\"T\",\"O\",\"6350\",\"600\",NULL,NULL,\"800\",NULL,NULL,\"1400\",NULL)\n"
+        "INSERT IGNORE INTO ueb VALUES (\"#m\",\"2026-05-11\",\"-1\",\"S\",\"N\",\"2026-05-01 10:00:00\",NOW(),\"local\","
+        "\"70\",NULL,NULL,NULL,NULL)\n"
+        "INSERT IGNORE INTO itp_ls VALUES (\"a\",\"2026-05-11\",\"30\",\"N\",\"2026-05-01 10:00:00\",NOW(),\"local\","
+        "\"020120010;080003020\")\n"));
+    QVERIFY2(r.ok && r.errors.isEmpty(), qPrintable(r.summary()));
+    for (const Competition &c : Competitions::forAthlete(QStringLiteral("a"))) {
+        QCOMPARE(c.bodyWeight, 63.5);
+        QCOMPARE(c.total(), 140.0);
+    }
+    const QDate w(2026, 5, 11);
+    QCOMPARE(Planning::targets(QStringLiteral("#m"), w, w).value(0).exercise, -1);
+    QCOMPARE(Steps::compute(Planning::plannedSteps(QStringLiteral("a"), 30, w, w).value(w)).wh, 126);
+    Database::close();
+    QVERIFY(Database::open(first));
+}
+
+// A database of layout 2 opens as this one; the file as it was stays
+// beside it
+void TestCore::migrateLayout2()
+{
+    const QString first = Database::path();
+    const QString path = m_dir.filePath(QStringLiteral("two.sqlite"));
+    Database::close();
+    QVERIFY(Database::open(path));
+    const QString id = QStringLiteral("alt_olga");
+    {
+        // As layout 2 had imported oldPlanFile(), and rows made there
+        QSqlQuery q;
+        const QString by = QStringLiteral("'trainer', '2024-05-01 10:00:00')");
+        const QStringList sql = {
+            QStringLiteral("INSERT INTO athletes (id, last_name, changed_by, changed_at) VALUES ('alt_olga', 'Alt', ") + by,
+            QStringLiteral("INSERT INTO macrocycles (id, name, changed_by, changed_at) VALUES ('m_olga', 'M', ") + by,
+            QStringLiteral("INSERT INTO session_entries (athlete_id, monday, day, number, position, variant, exercise, content,"
+                           " changed_by, changed_at) VALUES ('alt_olga', '2024-05-06', 4, 5, 1, 'S', 1, '062503020', ") + by,
+            QStringLiteral("INSERT INTO session_entries (athlete_id, monday, day, number, position, variant, exercise, content,"
+                           " changed_by, changed_at) VALUES ('alt_olga', '2024-05-06', 4, 4, 1, 'S', 1, '060003020;060002010', ") + by,
+            QStringLiteral("INSERT INTO session_entries (athlete_id, monday, day, number, position, variant, exercise, content,"
+                           " changed_by, changed_at) VALUES ('alt_olga', '2024-05-06', 1, 1, 1, 'I', 1, '062503020;072501021', ") + by,
+            QStringLiteral("INSERT INTO session_entries (athlete_id, monday, day, number, position, variant, exercise, content,"
+                           " changed_by, changed_at) VALUES ('alt_olga', '2026-05-04', 1, 1, 1, 'P', 30, '020120010',"
+                           " 'local', '2026-05-01 10:00:00')"),
+            QStringLiteral("INSERT INTO weeks (owner, monday, load, competition_position, changed_by, changed_at)"
+                           " VALUES ('m_olga', '2024-05-06', 2, 'HWK', ") + by,
+            QStringLiteral("INSERT INTO week_targets (owner, monday, exercise, mean_weight, top_weight, top_weight_reps,"
+                           " top_weight_sets, changed_by, changed_at) VALUES ('m_olga', '2024-05-06', 1, 725, 800, 2, 3, ") + by,
+            QStringLiteral("INSERT INTO week_targets (owner, monday, exercise, reps, changed_by, changed_at)"
+                           " VALUES ('alt_olga', '2024-05-06', 101, 70, ") + by,
+            QStringLiteral("INSERT INTO week_targets (owner, monday, exercise, reps, changed_by, changed_at)"
+                           " VALUES ('alt_olga', '2024-05-06', 106, 30, ") + by,
+            QStringLiteral("INSERT INTO week_targets (owner, monday, exercise, reps, changed_by, changed_at)"
+                           " VALUES ('alt_olga', '2024-05-06', 117, 100, ") + by,
+            QStringLiteral("INSERT INTO week_targets (owner, monday, exercise, reps, mean_weight, changed_by, changed_at)"
+                           " VALUES ('alt_olga', '2026-05-04', 1, 20, 72, 'local', '2026-05-01 10:00:00')"),
+            QStringLiteral("INSERT INTO athlete_info (athlete_id, kind, from_date, number, changed_by, changed_at)"
+                           " VALUES ('alt_olga', 'KG', '2024-05-06', 6345, ") + by,
+            QStringLiteral("INSERT INTO athlete_info (athlete_id, kind, from_date, number, changed_by, changed_at)"
+                           " VALUES ('alt_olga', 'KF', '2024-05-06', 185, ") + by,
+            QStringLiteral("INSERT INTO athlete_info (athlete_id, kind, from_date, number, changed_by, changed_at)"
+                           " VALUES ('alt_olga', 'KH', '2024-05-06', 168, ") + by,
+            QStringLiteral("INSERT INTO competitions (athlete_id, date, body_weight, snatch1, snatch2, snatch3, clean_jerk1,"
+                           " total, changed_by, changed_at) VALUES ('alt_olga', '2024-05-11', 6350, 600, -625, 625, 800, 1425, ") + by,
+            QStringLiteral("INSERT INTO macrocycle_athletes (macrocycle_id, athlete_id, weight_class, target_snatch,"
+                           " target_clean_jerk, competition_snatch, competition_clean_jerk, changed_by, changed_at)"
+                           " VALUES ('m_olga', 'alt_olga', 64, 725, 900, 700, 875, ") + by,
+            QStringLiteral("UPDATE meta SET value = '2' WHERE key = 'schema'"),
+        };
+        for (const QString &s : sql)
+            QVERIFY2(q.exec(s), qPrintable(s));
+    }
+    Database::close();
+
+    for (int opened = 0; opened < 2; ++opened) { // the second time there is nothing to do
+        QString error;
+        QVERIFY2(Database::open(path, &error), qPrintable(error));
+        QCOMPARE(Database::schemaVersion(), Database::latestSchemaVersion());
+        checkOldPlan();
+        if (QTest::currentTestFailed())
+            return;
+        // Rows made here keep their kilos, and a set of 120 its reps
+        const QDate w(2026, 5, 4);
+        QCOMPARE(Planning::targets(id, w, w).value(0).mhg, 72.0);
+        const Stats st = Database::loadWeek(id, w, Variant::Plan).sessions.value(0).entries.value(0).stats();
+        QCOMPARE(st.wh, 120);
+        QCOMPARE(st.tonnage, 2400.0);
+        Database::close();
+    }
+    const QString copy = m_dir.filePath(QStringLiteral("two.schema2.sqlite"));
+    QVERIFY(QFileInfo::exists(copy));
+    QVERIFY(!QFileInfo::exists(m_dir.filePath(QStringLiteral("two.schema3.sqlite"))));
+    {
+        QSqlDatabase d = QSqlDatabase::addDatabase(QStringLiteral("QSQLITE"), QStringLiteral("copy"));
+        d.setDatabaseName(copy);
+        QVERIFY(d.open());
+        QSqlQuery q(d);
+        QVERIFY(q.exec(QStringLiteral("SELECT (SELECT value FROM meta), (SELECT total FROM competitions)")) && q.next());
+        QCOMPARE(q.value(0).toString(), QStringLiteral("2"));
+        QCOMPARE(q.value(1).toInt(), 1425);
+        d.close();
+    }
+    QSqlDatabase::removeDatabase(QStringLiteral("copy"));
+    QVERIFY(Database::open(first));
+}
+
+void TestCore::halfKilos()
+{
+    const QList<Step> steps{{62.5, 3, 2, 0}, {102.5, 1, 1, 1}, {120, 10, 12, 0}};
+    QCOMPARE(Steps::format(steps), QStringLiteral("062503020;102501011;120010120"));
+    QCOMPARE(Steps::parse(Steps::format(steps)), steps);
+    QCOMPARE(Steps::kgText(62.5), QStringLiteral("62,5"));
+    QCOMPARE(Steps::kgText(70), QStringLiteral("70"));
+    QCOMPARE(Steps::kgValue(QStringLiteral("62,5")), 62.5);
+    QCOMPARE(Steps::kgValue(QStringLiteral("62.5")), 62.5);
+    bool ok = true;
+    QCOMPARE(Steps::kgValue(QStringLiteral("x"), &ok), 0.0);
+    QVERIFY(!ok);
+    // More reps than the format's two digits: as several steps
+    const Step many{20, 250, 2, 1};
+    QCOMPARE(Steps::compute(Steps::parse(Steps::format({many}))).wh, Steps::compute({many}).wh);
+
+    // The comma as decimal and between steps
+    QCOMPARE(Planning::parseStepsText(QStringLiteral("62,5/3/2 70,5"), &ok), (QList<Step>{{62.5, 3, 2, 0}, {70.5, 1, 1, 0}}));
+    QVERIFY(ok);
+    QCOMPARE(Planning::parseStepsText(QStringLiteral("70/3/2,82,5/1/2,90"), &ok),
+             (QList<Step>{{70, 3, 2, 0}, {82.5, 1, 2, 0}, {90, 1, 1, 0}}));
+    QVERIFY(ok);
+    QCOMPARE(Planning::stepsText({{62.5, 3, 2, 0}}), QStringLiteral("62,5/3/2"));
+
+    // Through the database
+    Competition c;
+    c.athleteId = QStringLiteral("halb");
+    c.date = QDate(2026, 5, 9);
+    c.snatch[0] = 62.5;
+    c.cleanJerk[0] = 80;
+    QVERIFY(Competitions::save(c));
+    QCOMPARE(Competitions::forAthlete(c.athleteId).value(0).total(), 142.5);
+    QVERIFY(Competitions::remove(c.athleteId, c.date, c.time));
+}
+
+// Failed attempts are no WH, no tonnage and no BW, as in the old
+// program's editors and analyses
+void TestCore::failedReps()
+{
+    Stats st = Steps::compute({{60, 3, 2, 1}, {70, 2, 1, 0}, {80, 1, 2, 2}});
+    QCOMPARE(st.wh, 7);
+    QCOMPARE(st.tonnage, 5 * 60.0 + 2 * 70);
+    QCOMPARE(st.mhg, 63); // 62.9
+    QCOMPARE(st.bw, 70.0); // both attempts at 80 failed
+    QCOMPARE(st.bwRepsSets(), QStringLiteral("2/1"));
+    // One of two is enough
+    QCOMPARE(Steps::compute({{70, 2, 1, 0}, {80, 1, 2, 1}}).bw, 80.0);
+    QVERIFY(Steps::compute({{80, 1, 1, 1}}).isEmpty());
+
+    // The analysis counts the failed attempts of a week with nothing valid,
+    // and its load table and best weights leave them out
+    Session s;
+    s.day = 1;
+    Entry e;
+    e.exercise = 1;
+    e.steps = {{60, 2, 1, 0}, {80, 1, 2, 2}};
+    s.entries = {e};
+    const QString id = QStringLiteral("ungueltig");
+    const QDate w(2026, 6, 1);
+    QVERIFY(Database::saveSession(id, w, Variant::Actual, s));
+    s.entries[0].steps = {{85, 1, 1, 1}};
+    QVERIFY(Database::saveSession(id, w.addDays(7), Variant::Actual, s));
+    Analysis::Params p;
+    p.athleteId = id;
+    p.from = w;
+    p.weeks = 2;
+    const Analysis::Section section = Analysis::section(p);
+    QCOMPARE(section.rows.size(), 1);
+    QCOMPARE(section.rows[0].whTotal, 2.0);
+    QCOMPARE(section.rows[0].bwMax, 60.0);
+    QCOMPARE(section.rows[0].failed, 3.0);
+    QCOMPARE(Analysis::loadTable(id, Variant::Actual, 1, w, 2).kg, QList<double>{60});
+    QCOMPARE(Analysis::bestBySetSize(id, Variant::Actual, w, 2).value(0).kg[0], 0.0);
+    QVERIFY(Database::replaceSessions(id, w, Variant::Actual, {}));
+    QVERIFY(Database::replaceSessions(id, w.addDays(7), Variant::Actual, {}));
 }
 
 // A file of another table layout, e.g. version 0.3.0's, is not opened
@@ -784,11 +1143,12 @@ void TestCore::exerciseWeekApply()
 
 void TestCore::nextWeight()
 {
-    QCOMPARE(Steps::nextWeight(100, 2.5, 1), 102);
-    QCOMPARE(Steps::nextWeight(102, 2.5, 1), 105);
-    QCOMPARE(Steps::nextWeight(105, 2.5, 1), 107);
-    QCOMPARE(Steps::nextWeight(105, 2.5, -1), 102);
-    QCOMPARE(Steps::nextWeight(102, 2.5, -1), 100);
+    QCOMPARE(Steps::nextWeight(100, 2.5, 1), 102.5);
+    QCOMPARE(Steps::nextWeight(102.5, 2.5, 1), 105);
+    QCOMPARE(Steps::nextWeight(102, 2.5, 1), 102.5);
+    QCOMPARE(Steps::nextWeight(105, 2.5, -1), 102.5);
+    QCOMPARE(Steps::nextWeight(102.5, 2.5, -1), 100);
+    QCOMPARE(Steps::nextWeight(102.5, 1.0, 1), 103);
     QCOMPARE(Steps::nextWeight(100, 1.0, 1), 101);
     QCOMPARE(Steps::nextWeight(0, 2.5, -1), 0);
 }
@@ -817,7 +1177,7 @@ void TestCore::printWithAllOptions()
     s.entries = {e, bench, pullUps};
     w.sessions = {s};
     // A line's tonnage in t; the AMKT reps of the week; the date printed
-    QCOMPARE(WeekReport::tonnageText(e.stats()), QStringLiteral("0,25"));  // 13*12 + 15*6 = 246 kg
+    QCOMPARE(WeekReport::tonnageText(e.stats()), QStringLiteral("0,23"));  // 13*11 + 15*6 = 233 kg, one failed
     QCOMPARE(WeekReport::tonnageText(Stats()), QString());
     QCOMPARE(WeekReport::amktReps(w), 30 + 24);
     QCOMPARE(WeekReport::createdText(QDate(2026, 11, 14)), QStringLiteral("erstellt am 14.11.2026"));
@@ -906,7 +1266,7 @@ void TestCore::bvdgSampleWeeks()
                 entry.exercise = e.at(0).toInt();
                 for (const QJsonValue &stv : e.at(1).toArray()) {
                     const QJsonArray st = stv.toArray();
-                    entry.steps.append(Step{st.at(0).toInt(), st.at(1).toInt(), st.at(2).toInt()});
+                    entry.steps.append(Step{st.at(0).toDouble(), st.at(1).toInt(), st.at(2).toInt()});
                 }
                 const Stats stats = entry.stats();
                 const QString key = QStringLiteral("%1 line %2/%3 ex %4").arg(tag).arg(s.day).arg(s.number).arg(entry.exercise);
@@ -1333,7 +1693,7 @@ void TestCore::competitions()
 void TestCore::planningBasics()
 {
     QCOMPARE(Planning::roundToStep(101.2, 2.5), 100);
-    QCOMPARE(Planning::roundToStep(101.3, 2.5), 102); // 102.5 as whole kg
+    QCOMPARE(Planning::roundToStep(101.3, 2.5), 102.5);
     QCOMPARE(Planning::roundToStep(101.4, 1.0), 101);
 
     bool ok = false;
@@ -1396,7 +1756,7 @@ void TestCore::itpFromRo()
     QCOMPARE(t[0].exercise, 1);
     QCOMPARE(t[0].wh, 30);
     QCOMPARE(t[0].mhg, 60);   // 75 % of 80
-    QCOMPARE(t[0].bw, 67);    // 85 % of 80 = 68 -> 67.5 -> 67
+    QCOMPARE(t[0].bw, 67.5);  // 85 % of 80 = 68 -> 67.5
     QCOMPARE(t[1].mhg, 90);   // 90 % of 100
     const QList<Step> steps = Planning::plannedSteps(QStringLiteral("muster_erika"), 1, QDate(2027, 3, 1),
                                                      QDate(2027, 3, 1)).value(QDate(2027, 3, 1));
@@ -1447,8 +1807,8 @@ void TestCore::scalePlan()
     };
     WeekTarget t = get(w1, 1);
     QCOMPARE(t.wh, 18);
-    QCOMPARE(t.mhg, 62);  // 63 -> 62.5 -> 62
-    QCOMPARE(t.bw, 72);   // 72
+    QCOMPARE(t.mhg, 62.5);  // 63 -> 62.5
+    QCOMPARE(t.bw, 72.5);   // 72 -> 72.5
     QCOMPARE(t.bwReps, 2);
     QCOMPARE(t.bwSets, 3);
     QCOMPARE(get(w1, -1).wh, 63);
@@ -1576,7 +1936,7 @@ void TestCore::sectionAnalysis()
     };
     Entry snatch;
     snatch.exercise = 1;
-    snatch.steps = {{60, 3, 2, 0}, {70, 2, 2, 1}};   // 10 Wh, 640 kg, 4 sets
+    snatch.steps = {{60, 3, 2, 0}, {70, 2, 2, 1}};   // 9 valid Wh, 570 kg, 4 sets of 10
     Entry squat;
     squat.exercise = 19;
     squat.steps = {{100, 5, 1, 0}};                    // group K5
@@ -1598,16 +1958,16 @@ void TestCore::sectionAnalysis()
     QCOMPARE(s.rows.size(), 2);
     const Analysis::Row &r = s.rows[0];
     QCOMPARE(r.key, 1);
-    QCOMPARE(r.wh, (QList<double>{20, 2, 10}));
-    QCOMPARE(r.whTotal, 32.0);
-    QCOMPARE(r.whPerWeek, 32.0 / 3);
+    QCOMPARE(r.wh, (QList<double>{18, 2, 9}));
+    QCOMPARE(r.whTotal, 29.0);
+    QCOMPARE(r.whPerWeek, 29.0 / 3);
     QCOMPARE(r.bw, (QList<double>{70, 80, 70}));
     QCOMPARE(r.bwMax, 80.0);
-    QCOMPARE(r.mhgPeriod, (1280 + 160 + 640) / 32.0);
+    QCOMPARE(r.mhgPeriod, (1140 + 160 + 570) / 29.0);
     QCOMPARE(r.failed, 3.0);                            // UG counts per weight step, three steps
-    // The 30 heaviest of 32 reps leave out two 60 kg reps
-    QCOMPARE(r.mhgTop30, (2 * 80 + 12 * 70 + 16 * 60) / 30.0);
-    QCOMPARE(r.sgMean, 32.0 / 14);                      // 8 + 2 + 4 sets
+    // Only 29 valid reps: all of them
+    QCOMPARE(r.mhgTop30, (2 * 80 + 9 * 70 + 18 * 60) / 29.0);
+    QCOMPARE(r.sgMean, 32.0 / 14);                      // 8 + 2 + 4 sets, with the failed reps
 
     // A competition in week 2 leaves that week out
     Competition c;
@@ -1619,7 +1979,7 @@ void TestCore::sectionAnalysis()
     s = Analysis::section(p);
     QCOMPARE(s.countedWeeks, 2);
     QVERIFY(s.excluded[1]);
-    QCOMPARE(s.rows[0].whTotal, 30.0);
+    QCOMPARE(s.rows[0].whTotal, 27.0);
     QCOMPARE(s.rows[0].bwMax, 70.0);
 
     // Groups and percent of the MAZ targets
@@ -1641,8 +2001,8 @@ void TestCore::sectionAnalysis()
 
     // Reps per weight
     const Analysis::LoadTable t = Analysis::loadTable(id, Variant::Actual, 1, w1, 3);
-    QCOMPARE(t.kg, (QList<int>{80, 70, 60}));
-    QCOMPARE(t.reps[1], (QList<int>{8, 0, 4}));
+    QCOMPARE(t.kg, (QList<double>{80, 70, 60}));
+    QCOMPARE(t.reps[1], (QList<int>{6, 0, 3}));
     QCOMPARE(t.totals[2], 18);
     QCOMPARE(Analysis::sessionCounts(id, w1, 3, Variant::Actual), (QList<int>{2, 1, 1}));
 }

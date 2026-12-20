@@ -2,6 +2,8 @@
 
 #include "model.h"
 
+#include <QSettings>
+
 #include <utility>
 
 namespace {
@@ -49,7 +51,7 @@ QStringList TableSpec::stored() const
     return list;
 }
 
-QVariant TableSpec::toStored(const QString &column, const QVariant &v) const
+QVariant TableSpec::toStored(const QString &column, const QVariant &v, bool scaled) const
 {
     switch (formats.value(column, ColumnFormat::Plain)) {
     case ColumnFormat::Plain:
@@ -67,6 +69,10 @@ QVariant TableSpec::toStored(const QString &column, const QVariant &v) const
             return QVariant();
         return t.isValid() ? QVariant(Times::stored(t)) : v; // unreadable: kept as it came
     }
+    case ColumnFormat::Tenths:
+        return isNone(v) || !scaled ? v : QVariant(v.toDouble() / 10);
+    case ColumnFormat::Hundredths:
+        return isNone(v) || !scaled ? v : QVariant(v.toDouble() / 100);
     }
     return v;
 }
@@ -80,6 +86,10 @@ QVariant TableSpec::toFile(const QString &column, const QVariant &v) const
         return isNone(v) || v.toInt() != 0 ? QStringLiteral("Y") : QStringLiteral("N");
     case ColumnFormat::OptionalTime:
         return isNone(v) ? QVariant(Times::stored(QTime(0, 0))) : v;
+    case ColumnFormat::Tenths:
+        return isNone(v) ? v : QVariant(qRound(v.toDouble() * 10));
+    case ColumnFormat::Hundredths:
+        return isNone(v) ? v : QVariant(qRound(v.toDouble() * 100));
     }
     return v;
 }
@@ -137,7 +147,11 @@ const QList<TableSpec> &all()
               {"wk", "name"}, {"ort", "place"}, {"gew", "body_weight"}, {"rei1", "snatch1"},
               {"rei2", "snatch2"}, {"rei3", "snatch3"}, {"sto1", "clean_jerk1"}, {"sto2", "clean_jerk2"},
               {"sto3", "clean_jerk3"}, {"zk", "total"}, {"bem", "note"}},
-             {"spid", "datum", "zeit"}),
+             {"spid", "datum", "zeit"},
+             {{QStringLiteral("body_weight"), ColumnFormat::Hundredths}, {QStringLiteral("snatch1"), ColumnFormat::Tenths},
+              {QStringLiteral("snatch2"), ColumnFormat::Tenths}, {QStringLiteral("snatch3"), ColumnFormat::Tenths},
+              {QStringLiteral("clean_jerk1"), ColumnFormat::Tenths}, {QStringLiteral("clean_jerk2"), ColumnFormat::Tenths},
+              {QStringLiteral("clean_jerk3"), ColumnFormat::Tenths}, {QStringLiteral("total"), ColumnFormat::Tenths}}),
         // Macrocycles
         spec("maz", "macrocycles",
              {{"id", "id"}, {"del", ""}, {"korrektur", "changed_at"}, {"korrektur2", ""},
@@ -152,14 +166,18 @@ const QList<TableSpec> &all()
               {"ziel_sto", "target_clean_jerk"}, {"wk_rei", "competition_snatch"}, {"wk_sto", "competition_clean_jerk"}, {"auswahl", "selected"},
               {"bem", "note"}},
              {"mazid", "spid"},
-             {{QStringLiteral("selected"), ColumnFormat::YesNo}}),
+             {{QStringLiteral("selected"), ColumnFormat::YesNo}, {QStringLiteral("target_snatch"), ColumnFormat::Tenths},
+              {QStringLiteral("target_clean_jerk"), ColumnFormat::Tenths},
+              {QStringLiteral("competition_snatch"), ColumnFormat::Tenths},
+              {QStringLiteral("competition_clean_jerk"), ColumnFormat::Tenths}}),
         // Week targets: ITP of an athlete, or framework plan of a macrocycle
         spec("ueb", "week_targets",
              {{"spid", "owner"}, {"wodate", "monday"}, {"ueb", "exercise"}, {"spi", "variant"},
               {"del", ""}, {"korrektur", "changed_at"}, {"korrektur2", ""}, {"user", "changed_by"},
               {"wh", "reps"}, {"mhg", "mean_weight"}, {"bw", "top_weight"}, {"bwsg", "top_weight_reps"},
               {"bwsganz", "top_weight_sets"}},
-             {"spid", "wodate", "ueb", "spi"}),
+             {"spid", "wodate", "ueb", "spi"},
+             {{QStringLiteral("mean_weight"), ColumnFormat::Tenths}, {QStringLiteral("top_weight"), ColumnFormat::Tenths}}),
         // Calendar entries: Lehrgang, Diagnostik/Test (new in this program)
         spec("termin", "calendar_events",
              {{"id", "id"}, {"spid", "athlete_id"}, {"del", ""}, {"korrektur", "changed_at"},
@@ -172,13 +190,39 @@ const QList<TableSpec> &all()
               {"pos", "position"}, {"spi", "variant"}, {"del", ""}, {"korrektur", "changed_at"},
               {"korrektur2", ""}, {"user", "changed_by"}, {"bem", "note"}},
              {"spid", "wodate", "tag", "te", "pos", "spi"}),
-        // Planned weight steps (new in this program)
+        // Planned weight steps. The old program has them as te_ueb rows
+        // with spi "S", which BakImport and BakExport turn into these; the
+        // table itp_ls is only in files of this program before layout 3.
         spec("itp_ls", "planned_steps",
              {{"spid", "owner"}, {"wodate", "monday"}, {"ueb", "exercise"}, {"del", ""},
               {"korrektur", "changed_at"}, {"korrektur2", ""}, {"user", "changed_by"}, {"lststbem", "steps"}},
              {"spid", "wodate", "ueb"}),
     };
     return specs;
+}
+
+int infoDecimals(const QString &kind)
+{
+    // The old program's categories, as it came with them
+    static const QMap<QString, int> known = {
+        {QStringLiteral("KG"), 2},  {QStringLiteral("KF"), 1},  {QStringLiteral("KH"), 0},  {QStringLiteral("CRE"), 0},
+        {QStringLiteral("GPL"), 0}, {QStringLiteral("PPL"), 0}, {QStringLiteral("RPL"), 0}, {QStringLiteral("EPL"), 0},
+        {QStringLiteral("PP"), 0},  {QStringLiteral("OM3"), 0}, {QStringLiteral("CHA"), 0}};
+    if (const auto it = known.constFind(kind); it != known.cend())
+        return *it;
+    // One the coach added: the same decimals as set here
+    for (const QVariant &c : QSettings().value(QStringLiteral("info/categories")).toList()) {
+        const QVariantMap m = c.toMap();
+        if (m.value(QStringLiteral("code")).toString() == kind)
+            return qBound(0, m.value(QStringLiteral("decimals")).toInt(), 3);
+    }
+    return 0;
+}
+
+const QString &fileMark()
+{
+    static const QString mark = QStringLiteral("#trainingsplaner-3");
+    return mark;
 }
 
 QString label(const QString &name)

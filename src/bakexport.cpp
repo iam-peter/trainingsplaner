@@ -4,11 +4,14 @@
 #include "tables.h"
 
 #include <QFile>
+#include <QMap>
 #include <QSaveFile>
 #include <QSet>
 #include <QSqlQuery>
 #include <QStringList>
 #include <QVariant>
+
+#include <cmath>
 
 namespace {
 
@@ -94,6 +97,87 @@ bool whereFor(const TableSpec &t, const BakExport::Filter &f, QString *where, QV
     return false;
 }
 
+// A database row (by database column) as the old program has it, by the
+// files' columns; BakImport's convert() is the way back
+QVariantMap toFileRow(const TableSpec &t, const QVariantMap &row)
+{
+    QVariantMap v;
+    for (const QString &c : t.fileColumns) {
+        const QString column = t.column(c);
+        if (!column.isEmpty())
+            v.insert(c, t.toFile(column, row.value(column)));
+    }
+    if (t.column(QStringLiteral("spid")) == QLatin1String("owner")) {
+        const QString owner = v.value(QStringLiteral("spid")).toString();
+        if (owner.startsWith(QLatin1Char('#')))
+            v.insert(QStringLiteral("spid"), owner.mid(1));
+    }
+    if (t.name == QLatin1String("week_targets")) {
+        const int exercise = v.value(QStringLiteral("ueb")).toInt();
+        if (exercise < 0)
+            v.insert(QStringLiteral("ueb"), 100 - exercise);
+    } else if (t.name == QLatin1String("athlete_info")) {
+        const QVariant number = v.value(QStringLiteral("info_zahl"));
+        if (number.isValid() && !number.isNull())
+            v.insert(QStringLiteral("info_zahl"),
+                     qRound64(number.toDouble() * std::pow(10.0, Tables::infoDecimals(v.value(QStringLiteral("art")).toString()))));
+    } else if (t.name == QLatin1String("planned_steps")) {
+        // te_ueb rows with spi "S": pos is the exercise
+        v.insert(QStringLiteral("spi"), QStringLiteral("S"));
+        v.insert(QStringLiteral("tag"), 1);
+        v.insert(QStringLiteral("te"), 1);
+        v.insert(QStringLiteral("pos"), v.value(QStringLiteral("ueb")));
+        v.insert(QStringLiteral("art"), 0);
+        v.insert(QStringLiteral("kombi"), 0);
+    }
+    return v;
+}
+
+// The two statements of a row. `del` writes it as a deletion.
+void appendRow(QStringList &lines, const TableSpec &t, QVariantMap v, const QString &stamp, bool del)
+{
+    const bool planned = t.name == QLatin1String("planned_steps");
+    const TableSpec &f = planned ? *Tables::find(QStringLiteral("session_entries")) : t;
+    // The old program keeps planned steps in several rows per week and
+    // exercise: the one written here replaces them all
+    const QStringList keys = planned ? QStringList{QStringLiteral("spid"), QStringLiteral("wodate"),
+                                                   QStringLiteral("pos"), QStringLiteral("spi")}
+                                     : f.fileKeys;
+    v.insert(QStringLiteral("del"), del ? QStringLiteral("Y") : QStringLiteral("N"));
+    v.insert(QStringLiteral("korrektur"), stamp);
+    QStringList keyCond, values;
+    for (const QString &k : keys)
+        keyCond.append(QStringLiteral("%1=%2").arg(k, quote(v.value(k))));
+    for (const QString &c : f.fileColumns)
+        values.append(c == QLatin1String("korrektur2") ? QStringLiteral("NOW()") : quote(v.value(c)));
+    lines.append(QStringLiteral("DELETE FROM %1 WHERE %2 AND korrektur<%3")
+                     .arg(f.fileName, keyCond.join(QStringLiteral(" AND ")), quote(stamp)));
+    lines.append(QStringLiteral("INSERT IGNORE INTO %1 VALUES (%2)").arg(f.fileName, values.join(QLatin1Char(','))));
+}
+
+// The old program's totals of a week's complexes: 115 for K1-5, 117 for
+// K1-7. They follow the complexes; with none left they are deletions.
+void appendTotals(QStringList &lines, const QString &owner, const QString &monday, const QString &stamp)
+{
+    QSqlQuery q;
+    q.prepare(QStringLiteral("SELECT SUM(CASE WHEN exercise >= -5 THEN reps END), SUM(reps) FROM week_targets"
+                             " WHERE owner = ? AND monday = ? AND variant = 'S' AND exercise BETWEEN -7 AND -1"));
+    q.addBindValue(owner);
+    q.addBindValue(monday);
+    if (!q.exec() || !q.next())
+        return;
+    const TableSpec &t = *Tables::find(QStringLiteral("week_targets"));
+    for (int i = 0; i < 2; ++i) {
+        const int wh = q.value(i).toInt();
+        QVariantMap v = toFileRow(t, {{QStringLiteral("owner"), owner}, {QStringLiteral("monday"), monday},
+                                      {QStringLiteral("variant"), QStringLiteral("S")},
+                                      {QStringLiteral("changed_by"), QStringLiteral("local")}});
+        v.insert(QStringLiteral("ueb"), i == 0 ? 115 : 117);
+        v.insert(QStringLiteral("wh"), wh > 0 ? QVariant(wh) : QVariant());
+        appendRow(lines, t, v, stamp, wh <= 0);
+    }
+}
+
 const char16_t kCp1252High[32] = {
     0x20AC, 0, 0x201A, 0x0192, 0x201E, 0x2026, 0x2020, 0x2021, 0x02C6, 0x2030, 0x0160, 0x2039,
     0x0152, 0, 0x017D, 0, 0, 0x2018, 0x2019, 0x201C, 0x201D, 0x2022, 0x2013, 0x2014,
@@ -166,66 +250,61 @@ QString exportText(const Filter &filter, Result *result)
             r.error = Database::lastError();
             continue;
         }
-        // Rows go out with the files' table and column names
+        // Rows go out in the old program's form
         QSet<QString> liveKeys;
+        QMap<QStringList, QString> complexWeeks; // owner, week -> newest change of its complexes
+        auto complexWeek = [&](const QString &owner, const QString &monday, int exercise, const QString &stamp) {
+            if (t.name == QLatin1String("week_targets") && exercise < 0) {
+                QString &newest = complexWeeks[{owner, monday}];
+                newest = qMax(newest, stamp);
+            }
+        };
         while (q.next()) {
             QVariantMap row; // by database column
             for (int i = 0; i < stored.size(); ++i)
                 row.insert(stored[i], q.value(i));
-            QStringList keyCond, values, keyParts;
-            for (const QString &k : t.fileKeys) {
-                keyCond.append(QStringLiteral("%1=%2").arg(k, quote(row.value(t.column(k)))));
-                keyParts.append(row.value(t.column(k)).toString());
-            }
+            QStringList keyParts;
+            for (const QString &k : t.keys())
+                keyParts.append(row.value(k).toString());
             liveKeys.insert(keyParts.join(QChar(0x1f)));
             const QString stamp = row.value(QStringLiteral("changed_at")).toString();
-            for (const QString &c : t.fileColumns) {
-                if (c == QLatin1String("del"))
-                    values.append(QStringLiteral("\"N\""));
-                else if (c == QLatin1String("korrektur2"))
-                    values.append(QStringLiteral("NOW()"));
-                else
-                    values.append(quote(t.toFile(t.column(c), row.value(t.column(c)))));
-            }
-            lines.append(QStringLiteral("DELETE FROM %1 WHERE %2 AND korrektur<%3")
-                             .arg(t.fileName, keyCond.join(QStringLiteral(" AND ")), quote(stamp)));
-            lines.append(QStringLiteral("INSERT IGNORE INTO %1 VALUES (%2)")
-                             .arg(t.fileName, values.join(QLatin1Char(','))));
+            complexWeek(row.value(QStringLiteral("owner")).toString(), row.value(QStringLiteral("monday")).toString(),
+                        row.value(QStringLiteral("exercise")).toInt(), stamp);
+            appendRow(lines, t, toFileRow(t, row), stamp, false);
             ++r.rows[t.name];
         }
 
         // Deletions, unless the row exists again
-        if (filter.mode == Filter::AthleteWeeks || filter.mode == Filter::Maz)
-            continue;
-        const QDateTime since = filter.mode == Filter::ChangedSince ? filter.since : QDateTime();
-        for (const Database::Deletion &d : Database::deletions(t.name, since)) {
-            if (d.key.size() != t.fileKeys.size() || liveKeys.contains(d.key.join(QChar(0x1f))))
-                continue;
-            const QString stamp = Database::stampText(d.stamp);
-            QStringList keyCond, values;
-            for (int i = 0; i < t.fileKeys.size(); ++i)
-                keyCond.append(QStringLiteral("%1=%2").arg(t.fileKeys[i], quote(d.key[i])));
-            for (const QString &c : t.fileColumns) {
-                const int k = t.fileKeys.indexOf(c);
-                if (k >= 0)
-                    values.append(quote(d.key[k]));
-                else if (c == QLatin1String("del"))
-                    values.append(QStringLiteral("\"Y\""));
-                else if (c == QLatin1String("korrektur"))
-                    values.append(quote(stamp));
-                else if (c == QLatin1String("korrektur2"))
-                    values.append(QStringLiteral("NOW()"));
-                else
-                    values.append(QStringLiteral("NULL"));
+        if (filter.mode != Filter::AthleteWeeks && filter.mode != Filter::Maz) {
+            const QDateTime since = filter.mode == Filter::ChangedSince ? filter.since : QDateTime();
+            for (const Database::Deletion &d : Database::deletions(t.name, since)) {
+                if (d.key.size() != t.fileKeys.size() || liveKeys.contains(d.key.join(QChar(0x1f))))
+                    continue;
+                const QString stamp = Database::stampText(d.stamp);
+                QVariantMap row;
+                for (int i = 0; i < d.key.size(); ++i)
+                    row.insert(t.keys().at(i), d.key[i]);
+                complexWeek(row.value(QStringLiteral("owner")).toString(), row.value(QStringLiteral("monday")).toString(),
+                            row.value(QStringLiteral("exercise")).toInt(), stamp);
+                // Only the key: the rest goes out as NULL
+                const QVariantMap file = toFileRow(t, row);
+                QVariantMap key;
+                for (const QString &k : t.fileKeys)
+                    key.insert(k, file.value(k));
+                if (t.name == QLatin1String("planned_steps"))
+                    key = file;
+                appendRow(lines, t, key, stamp, true);
+                ++r.rows[t.name];
+                ++r.deleted[t.name];
             }
-            lines.append(QStringLiteral("DELETE FROM %1 WHERE %2 AND korrektur<%3")
-                             .arg(t.fileName, keyCond.join(QStringLiteral(" AND ")), quote(stamp)));
-            lines.append(QStringLiteral("INSERT IGNORE INTO %1 VALUES (%2)")
-                             .arg(t.fileName, values.join(QLatin1Char(','))));
-            ++r.rows[t.name];
-            ++r.deleted[t.name];
         }
+        for (auto it = complexWeeks.cbegin(); it != complexWeeks.cend(); ++it)
+            appendTotals(lines, it.key()[0], it.key()[1], it.value());
     }
+    // Last, so the pairs of statements before it stay in step
+    if (!lines.isEmpty())
+        lines.append(QStringLiteral("DELETE FROM sp WHERE spid=%1 AND korrektur<\"1970-01-01 00:00:00\"")
+                         .arg(quote(Tables::fileMark())));
     r.ok = r.error.isEmpty();
     return lines.isEmpty() ? QString() : lines.join(QStringLiteral("\r\n")) + QStringLiteral("\r\n");
 }

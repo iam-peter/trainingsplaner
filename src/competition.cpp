@@ -11,15 +11,15 @@
 
 namespace {
 
-int best(const int attempts[3])
+double best(const double attempts[3])
 {
-    int b = 0;
+    double b = 0;
     for (int i = 0; i < 3; ++i)
         b = qMax(b, attempts[i]); // invalid ones are negative
     return b;
 }
 
-QVariant intOrNull(int v)
+QVariant kgOrNull(double v)
 {
     return v == 0 ? QVariant() : QVariant(v);
 }
@@ -37,8 +37,8 @@ QList<Competition> read(QSqlQuery &q)
         c.place = q.value(5).toString();
         c.bodyWeight = q.value(6).toDouble();
         for (int i = 0; i < 3; ++i) {
-            c.snatch[i] = q.value(7 + i).toInt();
-            c.cleanJerk[i] = q.value(10 + i).toInt();
+            c.snatch[i] = q.value(7 + i).toDouble();
+            c.cleanJerk[i] = q.value(10 + i).toDouble();
         }
         c.note = q.value(13).toString();
         list.append(c);
@@ -52,19 +52,19 @@ const QString kColumns = QStringLiteral(
 
 } // namespace
 
-int Competition::bestSnatch() const
+double Competition::bestSnatch() const
 {
     return best(snatch);
 }
 
-int Competition::bestCleanJerk() const
+double Competition::bestCleanJerk() const
 {
     return best(cleanJerk);
 }
 
-int Competition::total() const
+double Competition::total() const
 {
-    const int s = bestSnatch(), c = bestCleanJerk();
+    const double s = bestSnatch(), c = bestCleanJerk();
     return s > 0 && c > 0 ? s + c : 0;
 }
 
@@ -127,9 +127,9 @@ bool save(const Competition &c)
     q.addBindValue(c.place);
     q.addBindValue(c.bodyWeight > 0 ? QVariant(c.bodyWeight) : QVariant());
     for (int i = 0; i < 3; ++i)
-        q.addBindValue(intOrNull(c.snatch[i]));
+        q.addBindValue(kgOrNull(c.snatch[i]));
     for (int i = 0; i < 3; ++i)
-        q.addBindValue(intOrNull(c.cleanJerk[i]));
+        q.addBindValue(kgOrNull(c.cleanJerk[i]));
     q.addBindValue(c.note);
     q.addBindValue(c.total());
     q.addBindValue(QStringLiteral("local"));

@@ -94,7 +94,7 @@ double drawStep(QPainter *p, const Page &pg, const Options &o, double x, const Q
     const QFont small = font(o.fontSmall);
     double w = 0;
     if (o.notation == Options::Slash) {
-        QString text = QStringLiteral("%1/%2/%3").arg(s.kg).arg(s.reps).arg(qMax(1, s.sets));
+        QString text = QStringLiteral("%1/%2/%3").arg(Steps::kgText(s.kg)).arg(s.reps).arg(qMax(1, s.sets));
         if (s.failed > 0)
             text += QStringLiteral(" (%1 ug)").arg(s.failed);
         p->setFont(big);
@@ -104,7 +104,7 @@ double drawStep(QPainter *p, const Page &pg, const Options &o, double x, const Q
         return w;
     }
 
-    const QString kg = QString::number(s.kg);
+    const QString kg = Steps::kgText(s.kg);
     const QString reps = QString::number(s.reps);
     const QString sets = s.sets > 1 ? QString::number(s.sets) : QString();
     const QFontMetricsF fm(big, p->device());
@@ -214,7 +214,7 @@ void drawSession(Page &pg, const Options &o, const Session &s)
             p->setFont(font(o.fontNormal));
             p->drawText(QRectF(xWh, top, cWh, h), Qt::AlignCenter, num(stats.wh));
             p->drawText(QRectF(xMhg, top, cMhg, h), Qt::AlignCenter, num(stats.mhg));
-            p->drawText(QRectF(xBw, top, cBw, h), Qt::AlignCenter, num(stats.bw));
+            p->drawText(QRectF(xBw, top, cBw, h), Qt::AlignCenter, stats.bw > 0 ? Steps::kgText(stats.bw) : QString());
             if (o.tonnage)
                 p->drawText(QRectF(xT, top, cT, h), Qt::AlignCenter, WeekReport::tonnageText(stats));
         } else {
@@ -310,7 +310,7 @@ void drawSummary(Page &pg, const Options &o, const Week &week)
                                      .arg(ex.exercise)
                                      .arg(ex.stats.wh)
                                      .arg(ex.stats.mhg)
-                                     .arg(ex.stats.bw)
+                                     .arg(Steps::kgText(ex.stats.bw))
                                      .arg(ex.stats.bwRepsSets());
             p->drawText(QRectF(colW * i, y, colW, lineH), Qt::AlignCenter, line);
             y += lineH;

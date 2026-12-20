@@ -234,7 +234,8 @@ Item {
                     // WK-Lage: free text; Bel.: h, m, g (or a number); else numbers
                     validator: {
                         const title = itp.columnInfo(cell.column).title
-                        return title === "WK" ? null : title === "Bel." ? loadValidator : intValidator
+                        return title === "WK" ? null : title === "Bel." ? loadValidator
+                             : title === "MHG" || title === "BW" ? kgValidator : intValidator
                     }
                     function commit() {
                         if (text !== cell.display)
@@ -367,6 +368,7 @@ Item {
         }
     }
 
+    KgValidator { id: kgValidator }
     IntValidator { id: intValidator; bottom: 0; top: 9999 }
     RegularExpressionValidator {
         id: loadValidator

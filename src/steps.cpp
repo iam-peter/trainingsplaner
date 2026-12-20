@@ -25,6 +25,27 @@ QString Stats::summary() const
 
 namespace Steps {
 
+double roundKg(double kg)
+{
+    return qRound(kg * 10) / 10.0;
+}
+
+QString kgText(double kg)
+{
+    const double v = roundKg(kg);
+    return QString::number(v, 'f', v == std::floor(v) ? 0 : 1).replace(QLatin1Char('.'), QLatin1Char(','));
+}
+
+double kgValue(const QString &text, bool *ok)
+{
+    bool good = false;
+    const double v = roundKg(QString(text).trimmed().replace(QLatin1Char(','), QLatin1Char('.')).toDouble(&good));
+    good = good && v >= 0 && v < 1000;
+    if (ok)
+        *ok = good;
+    return good ? v : 0;
+}
+
 QList<Step> parse(const QString &text)
 {
     QList<Step> steps;
@@ -35,8 +56,8 @@ QList<Step> parse(const QString &text)
             continue;
         bool ok[4] = {};
         Step s;
-        s.kg = p.mid(0, 3).toInt(&ok[0]);
-        s.reps = p.mid(3, 3).toInt(&ok[1]);
+        s.kg = p.mid(0, 4).toInt(&ok[0]) / 10.0;
+        s.reps = p.mid(4, 2).toInt(&ok[1]);
         s.sets = p.mid(6, 2).toInt(&ok[2]);
         s.failed = p.mid(8, 1).toInt(&ok[3]);
         if (ok[0] && ok[1] && ok[2] && ok[3] && !s.isEmpty())
@@ -51,22 +72,50 @@ QString format(const QList<Step> &steps)
     for (const Step &s : steps) {
         if (s.isEmpty())
             continue;
-        parts.append(QStringLiteral("%1%2%3%4")
-                         .arg(qBound(0, s.kg, 999), 3, 10, QLatin1Char('0'))
-                         .arg(qBound(0, s.reps, 999), 3, 10, QLatin1Char('0'))
-                         .arg(qBound(0, s.sets, 99), 2, 10, QLatin1Char('0'))
-                         .arg(qBound(0, s.failed, 9)));
+        int reps = qMax(0, s.reps);
+        int failed = qBound(0, s.failed, 9);
+        do {
+            const int part = qMin(reps, 99);
+            parts.append(QStringLiteral("%1%2%3%4")
+                             .arg(qBound(0, qRound(s.kg * 10), 9999), 4, 10, QLatin1Char('0'))
+                             .arg(part, 2, 10, QLatin1Char('0'))
+                             .arg(qBound(0, s.sets, 99), 2, 10, QLatin1Char('0'))
+                             .arg(failed));
+            reps -= part;
+            failed = 0;
+        } while (reps > 0);
     }
     return parts.join(QLatin1Char(';'));
+}
+
+QString fromWholeKilos(const QString &text)
+{
+    QList<Step> steps;
+    bool differs = false;
+    for (const QString &raw : text.split(QLatin1Char(';'), Qt::SkipEmptyParts)) {
+        const QString p = raw.trimmed();
+        if (p.size() != 9)
+            continue;
+        differs = differs || p.at(3) != QLatin1Char('0');
+        steps.append({double(p.mid(0, 3).toInt()), p.mid(3, 3).toInt(), p.mid(6, 2).toInt(), p.mid(8, 1).toInt()});
+    }
+    return differs ? format(steps) : text;
+}
+
+int validReps(const Step &s)
+{
+    return qMax(0, s.reps * s.sets - s.failed);
 }
 
 Stats compute(const QList<Step> &steps)
 {
     Stats st;
     for (const Step &s : steps) {
-        const int reps = s.reps * s.sets;
+        const int reps = validReps(s);
+        if (reps == 0)
+            continue;
         st.wh += reps;
-        st.tonnage += double(s.kg) * reps;
+        st.tonnage += s.kg * reps;
         if (s.kg > st.bw) {
             st.bw = s.kg;
             st.bwReps = s.reps;
@@ -85,22 +134,12 @@ Stats compute(const QList<Step> &steps)
     return st;
 }
 
-int nextWeight(int kg, double step, int direction)
+double nextWeight(double kg, double step, int direction)
 {
     if (step <= 0)
         step = 1;
-    auto kgAt = [step](long m) { return int(std::floor(m * step + 1e-9)); };
-    long m;
-    if (direction > 0) {
-        m = long(std::floor(kg / step));
-        while (kgAt(m) <= kg)
-            ++m;
-    } else {
-        m = long(std::ceil(kg / step));
-        while (m > 0 && kgAt(m) >= kg)
-            --m;
-    }
-    return qBound(0, kgAt(m), 999);
+    const double m = direction > 0 ? std::floor(kg / step + 1e-9) + 1 : std::ceil(kg / step - 1e-9) - 1;
+    return qBound(0.0, roundKg(m * step), 999.0);
 }
 
 double usualJump(const QList<QList<Step>> &lines)
@@ -109,9 +148,9 @@ double usualJump(const QList<QList<Step>> &lines)
     QMap<int, int> count;
     for (const QList<Step> &line : lines) {
         for (qsizetype i = 1; i < line.size(); ++i) {
-            const int jump = line[i].kg - line[i - 1].kg;
+            const int jump = qRound(2 * (line[i].kg - line[i - 1].kg));
             if (jump > 0 && line[i - 1].kg > 0)
-                ++count[2 * jump];
+                ++count[jump];
         }
     }
     // 2 and 3, 7 and 8, ...: the halves of a 2.5 kg grid
@@ -136,13 +175,14 @@ double usualJump(const QList<QList<Step>> &lines)
     return best / 2.0;
 }
 
-int proposedWeight(int kg, double jump)
+double proposedWeight(double kg, double jump)
 {
     if (kg <= 0)
         return 0;
     // 72 and 77 stand for 72.5 and 77.5
-    const double exact = kg % 5 == 2 ? kg + 0.5 : kg;
-    return qMin(999, int(std::floor(exact + jump + 1e-9)));
+    if (jump != std::floor(jump) && kg == std::floor(kg) && int(kg) % 5 == 2)
+        kg += 0.5;
+    return qMin(999.0, roundKg(kg + jump));
 }
 
 } // namespace Steps

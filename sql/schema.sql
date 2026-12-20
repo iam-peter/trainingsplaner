@@ -11,6 +11,9 @@
 -- changed_by. The old program's data files name tables and columns in
 -- German (sp, te, wodate, ...); src/tables.cpp maps them to these.
 --
+-- Weights are in kg, to 0.1 kg. In a file migrated from layout 2 their
+-- columns are still INTEGER, where SQLite keeps 62.5 just as well.
+--
 -- Codes stored in columns keep the old program's letters: variant is
 -- P (plan), I (actual, "Ist") or S (target, "Soll"). An owner is an
 -- athlete's id, or '#' and a macrocycle's id for its framework plan.
@@ -18,7 +21,7 @@
 -- Which layout the file has; the program opens only its own. Raise it,
 -- here and in src/database.cpp, with every change to the tables.
 CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT);
-INSERT OR IGNORE INTO meta (key, value) VALUES ('schema', '2');
+INSERT OR IGNORE INTO meta (key, value) VALUES ('schema', '3');
 
 -- sex 0 male, 1 female
 CREATE TABLE IF NOT EXISTS athletes (
@@ -52,7 +55,8 @@ CREATE TABLE IF NOT EXISTS sessions (
 );
 
 -- The lines of a session in order; content holds the weight steps or
--- the text, encoded as the old program did (see Entry::encode); kind
+-- the text, encoded as the old program did (Entry::encode, and for the
+-- steps Steps::format: kg * 10, reps, sets, failed as KKKKRRSSF); kind
 -- 0 weights, 1 exercise as text, 2 free text
 CREATE TABLE IF NOT EXISTS session_entries (
     athlete_id TEXT NOT NULL,
@@ -130,13 +134,13 @@ CREATE TABLE IF NOT EXISTS competitions (
     name TEXT,
     place TEXT,
     body_weight REAL,
-    snatch1 INTEGER,
-    snatch2 INTEGER,
-    snatch3 INTEGER,
-    clean_jerk1 INTEGER,
-    clean_jerk2 INTEGER,
-    clean_jerk3 INTEGER,
-    total INTEGER,
+    snatch1 REAL,
+    snatch2 REAL,
+    snatch3 REAL,
+    clean_jerk1 REAL,
+    clean_jerk2 REAL,
+    clean_jerk3 REAL,
+    total REAL,
     note TEXT,
     changed_by TEXT,
     changed_at TEXT,
@@ -165,10 +169,10 @@ CREATE TABLE IF NOT EXISTS macrocycle_athletes (
     macrocycle_id TEXT NOT NULL,
     athlete_id TEXT NOT NULL,
     weight_class INTEGER,
-    target_snatch INTEGER,
-    target_clean_jerk INTEGER,
-    competition_snatch INTEGER,
-    competition_clean_jerk INTEGER,
+    target_snatch REAL,
+    target_clean_jerk REAL,
+    competition_snatch REAL,
+    competition_clean_jerk REAL,
     selected INTEGER NOT NULL DEFAULT 1,
     note TEXT,
     changed_by TEXT,
@@ -186,8 +190,8 @@ CREATE TABLE IF NOT EXISTS week_targets (
     exercise INTEGER NOT NULL,
     variant TEXT NOT NULL DEFAULT 'S',
     reps INTEGER,
-    mean_weight INTEGER,
-    top_weight INTEGER,
+    mean_weight REAL,
+    top_weight REAL,
     top_weight_reps INTEGER,
     top_weight_sets INTEGER,
     changed_by TEXT,
@@ -196,7 +200,7 @@ CREATE TABLE IF NOT EXISTS week_targets (
 );
 
 -- Planned weight steps per week and exercise of an owner, encoded as in
--- session_entries (new in this program)
+-- session_entries; te_ueb rows with spi S in the old program's files
 CREATE TABLE IF NOT EXISTS planned_steps (
     owner TEXT NOT NULL,
     monday TEXT NOT NULL,

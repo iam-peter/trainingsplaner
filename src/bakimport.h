@@ -30,6 +30,7 @@ struct Result
     QMap<QString, TableCount> tables;
     int ignoredStatements = 0;
     QStringList errors;
+    QStringList notes; // what was left out on purpose
 
     QString summary() const;
 };

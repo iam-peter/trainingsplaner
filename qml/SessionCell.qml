@@ -266,7 +266,7 @@ Rectangle {
                     let t = (m.group >= 1 && m.group <= 7 ? "K" + m.group + " · " : m.group >= 8 ? "AMKT · " : "")
                             + m.exercise + "  " + m.name
                     if (m.kind === 0 && m.stats && !m.stats.empty)
-                        t += "\nWH " + m.stats.wh + " · MHG " + m.stats.mhg + " · BW " + m.stats.bw
+                        t += "\nWH " + m.stats.wh + " · MHG " + m.stats.mhg + " · BW " + m.stats.bwText
                              + (m.stats.repsSets ? " (" + m.stats.repsSets + ")" : "")
                              + "\nKlicken: Übung für die ganze Woche bearbeiten"
                     else if (m.text)

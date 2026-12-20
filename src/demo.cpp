@@ -81,7 +81,7 @@ QList<Session> plannedWeek(const Person &p, double load)
             e.exercise = l.exercise;
             const int max = l.snatchBased ? p.snatchMax : p.cleanJerkMax;
             for (const auto &st : l.steps)
-                e.steps.append({qRound(max * st[0] / 100.0 * load), st[1], st[2], 0});
+                e.steps.append({double(qRound(max * st[0] / 100.0 * load)), st[1], st[2], 0});
             // A note on a line: Monday's snatch
             if (d.day == 1 && l.exercise == 1)
                 e.note = QStringLiteral("Technik: Zugphase");
@@ -207,7 +207,7 @@ void createMaz(const QString &id, const Person &p, const QDate &monday)
     }
     for (int r = 0; r < 13; ++r) {
         const QDate m = from.addDays(7 * r);
-        const int mhg = itp.value(m).mhg, bw = itp.value(m).bw;
+        const double mhg = itp.value(m).mhg, bw = itp.value(m).bw;
         // The ITP's weight steps of the snatch: up to the MHG, then the BW
         Planning::setPlannedSteps(id, 1, m, {{mhg - 5, 3, 2, 0}, {mhg, 2, 3, 0}, {bw, 1, 2, 0}});
         // Done before the demo's own weeks (three back to one ahead)
@@ -224,7 +224,7 @@ void createMaz(const QString &id, const Person &p, const QDate &monday)
             e1.steps = {{mhg - 6 + off, 3, 2, 0}, {mhg + off, 2, 3, 0}, {bw + off, 1, 2, 0}};
             Entry e19;
             e19.exercise = 19;
-            e19.steps = {{qRound(cj * 0.83), 5, 2, 0}, {qRound(cj * 0.94), 3, 3, 0}};
+            e19.steps = {{double(qRound(cj * 0.83)), 5, 2, 0}, {double(qRound(cj * 0.94)), 3, 3, 0}};
             s1.entries = {e1, e19};
             Session s3;
             s3.day = 3;
@@ -232,7 +232,7 @@ void createMaz(const QString &id, const Person &p, const QDate &monday)
             s3.from = QTime(15, 30);
             Entry e3;
             e3.exercise = 3;
-            e3.steps = {{qRound(cj * 0.78), 2, 3, 0}, {qRound(cj * 0.87), 1, 3, 0}};
+            e3.steps = {{double(qRound(cj * 0.78)), 2, 3, 0}, {double(qRound(cj * 0.87)), 1, 3, 0}};
             s3.entries = {e3};
             Database::replaceSessions(id, m, Variant::Actual, {s1, s3});
         }

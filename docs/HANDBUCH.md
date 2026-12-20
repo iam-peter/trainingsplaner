@@ -37,7 +37,8 @@ Beim ersten Start fragt das Programm nach dem Namen des Trainers (er steht
 auf den Ausdrucken) und womit Sie beginnen möchten:
 
 - **Daten aus dem alten Programm importieren**: liest die Datensicherung
-  von WinWoTA XP (`winwotaxp.bak`) ein.
+  von WinWoTA XP (`winwotaxp.bak`) ein, mit Wettkämpfen, MAZ,
+  Rahmenorientierung und ITP.
 - **Mit Beispieldaten ausprobieren**: legt die beiden Beispiel-Sportler mit
   allem an, was dieses Handbuch zeigt.
 - **Leer beginnen und Sportler anlegen**.
@@ -214,9 +215,12 @@ Wiederholungen/Sätze (SG/ANZ).
 > Laststufen grau vor; Pfeiltasten (↑/↓) zählen Wiederholungen und Sätze
 > hoch und runter, Enter geht weiter.
 
+Gewichte gehen auch in halben Kilo: `62,5` oder `62.5`.
+
 **Eine ganze Zeile tippen:** Ein „/“ nach dem Gewicht öffnet ein Feld
 für alle Laststufen der Übung, in der Schreibweise des Ausdrucks:
-`65/3/2 70/2/2 74/1/1` (kg/SG/ANZ, im Ist als vierte Zahl die UG). Enter
+`65/3/2 70/2/2 74/1/1` (kg/SG/ANZ, im Ist als vierte Zahl die UG), mit
+halben Kilo `62,5/3/2`. Enter
 oder Tab übernimmt die Zeile, Esc bricht ab; was sich nicht lesen lässt,
 wird rot umrandet. Auch Einfügen (Strg+V) in ein Gewichtsfeld öffnet
 dieses Feld, etwa für eine Zeile aus einer Tabelle.
@@ -274,11 +278,11 @@ Ganz unten wertet das Programm die Woche wie das alte Programm aus:
 > **Beispiel (Woche 46, Plan):**
 > `K1-7: 129Wh / 66kg / 8,5t`: alle Übungsgruppen zusammen 129
 > Wiederholungen, im Mittel 66 kg, 8,5 Tonnen bewegt.
-> Darunter der Vergleich: Vorwoche (Ist) 129 WH / 72 kg, ITP 110 WH,
+> Darunter der Vergleich: Vorwoche (Ist) 128 WH / 73 kg, ITP 110 WH,
 > die Woche liegt also 17 % über dem ITP. Ab 10 % Abweichung steht diese
 > Abweichung rot.
 > Je Gruppe K1 … K7 die Übungen der Gruppe, mit Vorwoche (VW) und ITP:
-> `K1: 33 · VW 33 · ITP 28`.
+> `K1: 33 · VW 32 · ITP 28`.
 
 ### Drucken
 
@@ -296,8 +300,9 @@ Last der Zeile in Tonnen. Die **Kennziffern der Woche** nennen neben
 K1-7 und K1-5 auch die Wiederholungen der allgemeinen Kraftübungen
 (**AMKT**, Gruppen 8 und 9), wenn es welche gibt.
 
-> **Beispiel:** Miras Woche 45/2026 (Ist), „Belastung: hoch“: Reißen am Montag 13 WH,
-> MHG 56, BW 62, t 0,73; in der Woche K1-7 129 WH, K1-5 114 WH und
+> **Beispiel:** Miras Woche 45/2026 (Ist), „Belastung: hoch“: Reißen am Montag 12 WH
+> (13 ohne den einen Fehlversuch), MHG 56, BW 62, t 0,67; in der Woche
+> K1-7 128 WH, K1-5 113 WH und
 > AMKT 24 WH (Klimmzüge 3×8).
 
 ---
@@ -438,6 +443,10 @@ wird.
 > Aufbau- und drei Wochen Leistungsausprägungsphase. Mira:
 > Gewichtsklasse 69, Ziel Reißen 76 kg, Stoßen 94 kg.
 
+Der Haken **Auswahl** vor dem Namen nimmt den Sportler in die
+Gruppenanalyse des MAZ auf; neue Sportler haben ihn. Ziele und Ergebnisse
+gehen auf halbe Kilo genau, z. B. 77,5.
+
 Neben jedem Sportler steht, wie seine Ziele zur **Entwicklungskurve**
 passen: der Gompertz-Kurve nach Sandau (2018) durch die Jahresbesten im
 Zweikampf aus den Wettkämpfen vor Beginn des MAZ, für das Jahr seines
@@ -508,7 +517,7 @@ selbst; ein anderes HWK in der Spalte WK zählt sofort neu. Dieselben
 Spalten hat die Rahmenorientierung.
 
 > **Beispiel:** Woche 38/2026 für Mira: Reißen 16 WH, MHG 50 kg
-> (65 % von 76), BW 52 kg (70 % von 76, auf 2,5 kg gerundet).
+> (65 % von 76), BW 52,5 kg (70 % von 76, auf 2,5 kg gerundet).
 
 Statt alles auf einmal lässt sich die Rahmenorientierung auch Zelle für
 Zelle übernehmen. Gehört der Sportler zum MAZ, zeigt jede leere Zelle
@@ -521,8 +530,8 @@ ein Rechtsklick auf die Woche links nur das Zweite. Die ganze Woche
 für die die RO nichts vorsieht, bleiben, wie sie sind.
 
 > **Beispiel:** Zielleistung im Reißen 80 kg, RTK U17, Woche 2: Die
-> leere MHG-Zelle zeigt grau 52 (67 % von 80, auf 2,5 kg gerundet), die
-> BW 57. Eine selbst eingetragene BW 50 bleibt stehen, bis man den
+> leere MHG-Zelle zeigt grau 52,5 (67 % von 80, auf 2,5 kg gerundet), die
+> BW 57,5. Eine selbst eingetragene BW 50 bleibt stehen, bis man den
 > Vorschlag oder die ganze Woche übernimmt.
 
 Die Liste oben links wählt, welche Übungen das Raster zeigt (z. B. die
@@ -539,7 +548,8 @@ Rahmenorientierung geht es ebenso, dort auf ganze Prozent gerundet.
 
 > **Beispiel:** Mira war krank und soll leichter wieder einsteigen.
 > Wochen 46/2026 bis 47/2026, nur MHG und BW, Faktor 90 %: Reißen BW
-> 67 kg wird 60 kg (60,3 auf 2,5 kg gerundet), MHG 62 kg wird 55 kg.
+> 67,5 kg wird 60 kg (60,75 auf 2,5 kg gerundet), MHG 62,5 kg wird 55 kg
+> (56,25; Woche 46).
 
 ### Grenzen des Trainingsmittelkatalogs
 
@@ -580,8 +590,8 @@ die Jugend K1-7 350 und K3 80. Die Vorlagen der RTK treffen ihn im Mittel
 Je Woche die geplanten Laststufen einer Übung, geschrieben als
 `kg/Wdh/Sätze`. Rechts rechnet das Programm daraus WH, MHG und BW.
 
-> **Beispiel:** Woche 38/2026, Reißen: `45/3/2 50/2/3 52/1/2`, also
-> 45 kg 3×2, 50 kg 2×3, 52 kg 1×2. Das ergibt 14 WH, MHG 48, BW 52.
+> **Beispiel:** Woche 38/2026, Reißen: `45/3/2 50/2/3 52,5/1/2`, also
+> 45 kg 3×2, 50 kg 2×3, 52,5 kg 1×2. Das ergibt 14 WH, MHG 48, BW 52,5.
 
 ---
 
@@ -610,7 +620,7 @@ oder ITP, in kg oder in % des Ziels. Dazu wahlweise ein Vergleich mit
 einem anderen Zeitraum.
 
 > **Beispiel:** Mira, 12 Wochen ab 35/2026, Ist: Reißen WKÜ mit 14 WH in
-> den Wochen 39–42 und 20 WH in den Wochen 43–45, zusammen 116 WH. Es
+> den Wochen 39–42 und 19 WH in den Wochen 43–45, zusammen 113 WH. Es
 > kommt in 10 der 20 Einheiten vor (Anw 10, 0,9 pro Woche, 50 %).
 > Woche 38 ist grau: Es ist die Woche eines Wettkampfs (15.09.), die nur
 > mit *WK-Woche einschließen* mitzählt. Deshalb steht oben „11/12 Wochen“.
@@ -621,8 +631,8 @@ Mhg, SG und Anw nur die schweren Wiederholungen. Der Bestwert jeder Woche
 bleibt, bei den Komplexen misst jede Übung an ihrem eigenen. Im ITP gibt
 es keine Laststufen, dort gilt die Auswahl nicht.
 
-> **Beispiel:** Mira, Reißen WKÜ, 12 Wochen ab 35/2026: mit allem 116 WH
-> bei einem Mhg des Abschnitts von 52 kg, mit „80 %“ 110 WH bei 53 kg.
+> **Beispiel:** Mira, Reißen WKÜ, 12 Wochen ab 35/2026: mit allem 113 WH
+> bei einem Mhg des Abschnitts von 52 kg, mit „80 %“ 107 WH bei 53 kg.
 
 **BW je Satzgröße (1–10 Wdh.)** hängt eine Tabelle an: je Übung das
 höchste Gewicht, das im Zeitraum in Sätzen zu 1, 2 … 10 Wiederholungen
@@ -638,8 +648,9 @@ eines Wettkampfs nur mit *WK-Woche einschließen*.
 
 ![Gruppenanalyse](handbuch/bilder/17-analyse-gruppe.png)
 
-Alle Sportler eines MAZ nebeneinander: Gesamtübersicht, Umfangs- und
-Intensitätskennziffern oder eine einzelne Übung.
+Die Sportler eines MAZ nebeneinander: Gesamtübersicht, Umfangs- und
+Intensitätskennziffern oder eine einzelne Übung. Es zählen die Sportler,
+die unter [Planung › MAZ](#6-planung-maz-rahmenorientierung-itp-laststufen) bei **Auswahl** angehakt sind.
 
 ### Datenprüfung
 
@@ -807,10 +818,11 @@ die der Junioren und Aktiven.
 | Plan / Ist | geplante / tatsächlich trainierte Woche |
 | Laststufe | ein Gewicht mit Wiederholungen und Sätzen, z. B. 80 kg 3/2 |
 | SG/ANZ | Wiederholungen je Satz / Anzahl der Sätze: 3/2 sind 2 Sätze zu je 3 |
-| WH | Wiederholungen, Summe über alle Sätze |
+| UG | ungültige Wiederholungen einer Laststufe; sie zählen nicht zu WH, Tonnage und MHG |
+| WH | gültige Wiederholungen, Summe über alle Sätze |
 | MHG | mittleres Hantelgewicht: Tonnage geteilt durch WH |
-| BW | Bestwert: höchstes Gewicht der Übung in Woche bzw. Einheit |
-| Tonnage | Gewicht × Wiederholungen, in Tonnen |
+| BW | Bestwert: höchstes Gewicht der Übung in Woche bzw. Einheit mit einer gültigen Wiederholung |
+| Tonnage | Gewicht × gültige Wiederholungen, in Tonnen |
 | K1–K7 | die sieben Übungsgruppen der Wochenauswertung; K1–5 fasst 1 bis 5 zusammen |
 | MAZ | Makrozyklus, ein mehrwöchiger Trainingsabschnitt |
 | RO | Rahmenorientierung, der Rahmenplan eines MAZ in Prozent |

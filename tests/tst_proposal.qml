@@ -57,7 +57,7 @@ Item {
             verify(model().proposals)
             // Week 1 of the U17: 65/70 % of 80 kg, K1 70 WH, load m
             compare(display(0, 1), "")
-            compare([proposal(0, 1), proposal(0, 2), proposal(0, 3)], ["52", "55", "70"])
+            compare([proposal(0, 1), proposal(0, 2), proposal(0, 3)], ["52,5", "55", "70"])
             compare(proposal(0, 6), "m")
             compare(proposal(12, 7), "HWK")
             // The exercise has no WH in the RTK, the sums no proposal
@@ -68,7 +68,7 @@ Item {
             const table = findChild(grid, "itpTable")
             tryVerify(() => table.itemAtCell(Qt.point(1, 0)) !== null)
             const item = table.itemAtCell(Qt.point(1, 0))
-            compare(item.proposal, "52")
+            compare(item.proposal, "52,5")
             // A RO itself has none, nor an ITP of an own range
             const ro = Qt.createQmlObject("import Trainingsplaner; ItpModel {}", this)
             ro.owner = Plan.roOwner(mazId)
@@ -95,14 +95,14 @@ Item {
             tryVerify(() => table.itemAtCell(Qt.point(1, 0)).editor !== null)
             const editor = table.itemAtCell(Qt.point(1, 0)).editor
             tryVerify(() => editor.activeFocus)
-            compare(editor.placeholderText, "52")
+            compare(editor.placeholderText, "52,5")
             keyClick(Qt.Key_Return, Qt.ControlModifier)
-            compare(display(0, 1), "52")
+            compare(display(0, 1), "52,5")
             // Leaving the cell keeps it
             keyClick(Qt.Key_Escape)
             table.focusCell(5, 3)
-            compare(display(0, 1), "52")
-            compare(Plan.itpForWeek(athlete, monday, 1).mhg, 52)
+            compare(display(0, 1), "52,5")
+            compare(Plan.itpForWeek(athlete, monday, 1).mhg, 52.5)
             // Nothing to take where the RO has nothing
             verify(!model().takeProposal(0, 0))
         }
@@ -113,7 +113,7 @@ Item {
             // not, stay
             verify(model().setData(model().index(1, 2), "50", Qt.UserRole + 1))
             compare(model().takeWeek(1), 4)
-            compare([display(1, 1), display(1, 2), display(1, 3), display(1, 6)], ["52", "57", "90", "h"])
+            compare([display(1, 1), display(1, 2), display(1, 3), display(1, 6)], ["52,5", "57,5", "90", "h"])
             compare(model().takeWeek(1), 0)
             // Week 3 untouched
             compare(display(2, 1), "")

@@ -12,6 +12,8 @@ enum class ColumnFormat {
     Plain,
     YesNo,        // file "Y" or "N", stored 1 or 0
     OptionalTime, // file 00:00:00 for none, stored NULL
+    Tenths,       // file 625, stored 62.5
+    Hundredths,   // file 8350, stored 83.5
 };
 
 // A table of the database and how it appears in the old program's data
@@ -32,7 +34,9 @@ struct TableSpec
     QStringList keys() const;   // database key columns, in the files' order
     QStringList stored() const; // database columns, in the files' order
 
-    QVariant toStored(const QString &column, const QVariant &fileValue) const;
+    // Without `scaled` the numbers come as they are stored, as this
+    // program's own files had them before layout 3
+    QVariant toStored(const QString &column, const QVariant &fileValue, bool scaled = true) const;
     QVariant toFile(const QString &column, const QVariant &storedValue) const;
 };
 
@@ -41,6 +45,12 @@ namespace Tables {
 const QList<TableSpec> &all();
 const TableSpec *find(const QString &name);         // by database name
 const TableSpec *findFile(const QString &fileName); // by the files' name
+// athlete_info: how many decimals of a kind's number the files hold in
+// their whole numbers (KG 8350 for 83.5 kg)
+int infoDecimals(const QString &kind);
+// In every file this program writes since layout 3, in a statement that
+// deletes nothing: its rows are in the old program's form throughout
+const QString &fileMark();
 QString label(const QString &name); // for people: "Trainingseinheiten"
 
 } // namespace Tables

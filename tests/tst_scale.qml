@@ -62,7 +62,7 @@ Item {
             tryCompare(planning, "mazId", mazId)
             const before = Plan.itpForWeek(athlete, week(2), 1)
             // The RTK plans the WH per complex, the exercises' weights only
-            compare([before.wh, before.mhg, before.bw], [0, 67, 72])
+            compare([before.wh, before.mhg, before.bw], [0, 67.5, 72.5])
             const dialog = openDialog()
             // All weeks of the MAZ, all values, 90 %
             compare(findChild(dialog.contentItem, "scaleFrom").text, "10/2034")
@@ -81,7 +81,7 @@ Item {
             // Stoßen (in the set) too, week 1 and 4 not
             verify(Plan.itpForWeek(athlete, week(3), 3).bw < 120)
             compare(Plan.itpForWeek(athlete, week(1), 1).bw, 70)
-            compare(Plan.itpForWeek(athlete, week(4), 1).bw, 77)
+            compare(Plan.itpForWeek(athlete, week(4), 1).bw, 77.5)
         }
 
         function test_2_checks() {

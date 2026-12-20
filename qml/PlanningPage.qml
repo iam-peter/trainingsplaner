@@ -345,7 +345,7 @@ Page {
                         }
                         Label {
                             Layout.preferredWidth: 220
-                            text: modelData.wh > 0 ? "WH " + modelData.wh + "   MHG " + modelData.mhg + "   BW " + modelData.bw : ""
+                            text: modelData.wh > 0 ? "WH " + modelData.wh + "   MHG " + modelData.mhg + "   BW " + modelData.bwText : ""
                             color: Styles.TokenInterface.semantics.text_muted
                         }
                     }

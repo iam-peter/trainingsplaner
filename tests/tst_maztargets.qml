@@ -64,6 +64,27 @@ Item {
             plan.showTab("itp")
             tryVerify(() => !plan.itpStale)
 
+            // Half kilos in a target
+            plan.showTab("maz")
+            const target = findChild(plan, "targetSnatch")
+            tryVerify(() => target.visible)
+            target.forceActiveFocus()
+            target.text = "77,5"
+            keyClick(Qt.Key_Tab)
+            compare(Plan.mazAthletes(maz)[0].targetSnatch, 77.5)
+
+            // Without "Auswahl" the athlete is not in the group analysis
+            const name = Plan.mazAthletes(maz)[0].displayName
+            const listed = () => JSON.stringify(Analysis.group({ mazId: maz, mode: 0 })).indexOf(name) >= 0
+            verify(listed())
+            const box = findChild(plan, "selected")
+            verify(box.checked)
+            mouseClick(box)
+            verify(!box.checked)
+            compare(Plan.mazAthletes(maz)[0].selected, false)
+            compare(Plan.mazAthletes(maz)[0].targetSnatch, 77.5)
+            verify(!listed())
+
             Plan.removeMaz(maz)
             Store.removeDemoData()
         }

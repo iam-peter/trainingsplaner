@@ -288,6 +288,7 @@ RowLayout {
             RowLayout {
                 visible: pane.mazId !== ""
                 spacing: 8
+                Label { text: "Auswahl"; Layout.preferredWidth: 50; font.pixelSize: 11 }
                 Label { text: "Sportler"; Layout.preferredWidth: 180; font.pixelSize: 11 }
                 Label { text: "Gew.-Kl."; Layout.preferredWidth: 60; font.pixelSize: 11 }
                 Label { text: "Ziel Reißen"; Layout.preferredWidth: 70; font.pixelSize: 11 }
@@ -317,12 +318,13 @@ RowLayout {
                     // The targets against the development curve, as typed
                     readonly property var check: (Store.dataVersion,
                                                   Plan.targetCheck(pane.mazId, modelData.athleteId,
-                                                                   parseInt(ts.text) || 0, parseInt(tc.text) || 0))
+                                                                   Store.kgValue(ts.text), Store.kgValue(tc.text)))
                     function values() {
                         return {
+                            selected: selectedBox.checked,
                             weightClass: parseInt(wc.text) || 0,
-                            targetSnatch: parseInt(ts.text) || 0, targetCleanJerk: parseInt(tc.text) || 0,
-                            compSnatch: parseInt(cs.text) || 0, compCleanJerk: parseInt(cc.text) || 0
+                            targetSnatch: Store.kgValue(ts.text), targetCleanJerk: Store.kgValue(tc.text),
+                            compSnatch: Store.kgValue(cs.text), compCleanJerk: Store.kgValue(cc.text)
                         }
                     }
                     function saveRow() {
@@ -332,6 +334,16 @@ RowLayout {
                         saved = now
                         Plan.saveMazAthlete(Object.assign({ mazId: pane.mazId, athleteId: modelData.athleteId,
                                                             note: modelData.note }, values()))
+                    }
+                    CheckBox {
+                        id: selectedBox
+                        objectName: "selected"
+                        Layout.preferredWidth: 50
+                        checked: modelData.selected
+                        ToolTip.visible: hovered
+                        ToolTip.delay: 500
+                        ToolTip.text: "In der Gruppenanalyse des MAZ"
+                        onToggled: athleteRow.saveRow()
                     }
                     Label { text: modelData.displayName; Layout.preferredWidth: 180; elide: Text.ElideRight }
                     TextField {
@@ -345,32 +357,32 @@ RowLayout {
                         id: ts
                         objectName: "targetSnatch"
                         Layout.preferredWidth: 70
-                        text: modelData.targetSnatch || ""
+                        text: modelData.targetSnatch > 0 ? Store.kgText(modelData.targetSnatch) : ""
                         placeholderText: athleteRow.check.has ? String(athleteRow.check.proposedSnatch) : ""
-                        validator: IntValidator { bottom: 0; top: 999 }
+                        validator: KgValidator {}
                         onEditingFinished: athleteRow.saveRow()
                     }
                     TextField {
                         id: tc
                         objectName: "targetCleanJerk"
                         Layout.preferredWidth: 70
-                        text: modelData.targetCleanJerk || ""
+                        text: modelData.targetCleanJerk > 0 ? Store.kgText(modelData.targetCleanJerk) : ""
                         placeholderText: athleteRow.check.has ? String(athleteRow.check.proposedCleanJerk) : ""
-                        validator: IntValidator { bottom: 0; top: 999 }
+                        validator: KgValidator {}
                         onEditingFinished: athleteRow.saveRow()
                     }
                     TextField {
                         id: cs
                         Layout.preferredWidth: 70
-                        text: modelData.compSnatch || ""
-                        validator: IntValidator { bottom: 0; top: 999 }
+                        text: modelData.compSnatch > 0 ? Store.kgText(modelData.compSnatch) : ""
+                        validator: KgValidator {}
                         onEditingFinished: athleteRow.saveRow()
                     }
                     TextField {
                         id: cc
                         Layout.preferredWidth: 70
-                        text: modelData.compCleanJerk || ""
-                        validator: IntValidator { bottom: 0; top: 999 }
+                        text: modelData.compCleanJerk > 0 ? Store.kgText(modelData.compCleanJerk) : ""
+                        validator: KgValidator {}
                         onEditingFinished: athleteRow.saveRow()
                     }
                     IconToolButton {
@@ -396,7 +408,8 @@ RowLayout {
                     Label {
                         objectName: "targetHint"
                         visible: athleteRow.check.has === true
-                        Layout.maximumWidth: 380
+                        // Elided at the pane's edge
+                        Layout.maximumWidth: Math.max(60, Math.min(380, athleteRow.ListView.view.width - x))
                         elide: Text.ElideRight
                         font.pixelSize: 11
                         text: athleteRow.check.text || ""

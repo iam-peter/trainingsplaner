@@ -75,7 +75,7 @@ double slope(const QList<double> &values);
 struct LoadTable
 {
     QList<QDate> weeks;
-    QList<int> kg;
+    QList<double> kg;
     QList<QList<int>> reps; // [kg index][week index]
     QList<int> totals;      // per kg
 };
@@ -87,7 +87,7 @@ LoadTable loadTable(const QString &athleteId, Variant variant, int exercise, con
 struct SetSizeBests
 {
     int exercise = 0;
-    QList<int> kg; // [reps - 1], 0 = no set of that size
+    QList<double> kg; // [reps - 1], 0 = no set of that size
 };
 QList<SetSizeBests> bestBySetSize(const QString &athleteId, Variant variant, const QDate &from, int weeks,
                                   const QList<QDate> &skip = {}, int minWeekBest = 0);

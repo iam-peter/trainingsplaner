@@ -42,8 +42,8 @@ public:
     //   {has, expected, tolerance, year, verdict ("ok", "high", "low", ""
     //    without both targets), text, proposedSnatch, proposedCleanJerk}
     // has is false without a curve (fewer than four years of results).
-    Q_INVOKABLE QVariantMap targetCheck(const QString &mazId, const QString &athleteId, int targetSnatch,
-                                        int targetCleanJerk) const;
+    Q_INVOKABLE QVariantMap targetCheck(const QString &mazId, const QString &athleteId, double targetSnatch,
+                                        double targetCleanJerk) const;
     Q_INVOKABLE bool removeMaz(const QString &id);
     Q_INVOKABLE QVariantList mazAthletes(const QString &mazId) const;
     Q_INVOKABLE bool saveMazAthlete(const QVariantMap &a);

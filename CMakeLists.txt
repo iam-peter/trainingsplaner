@@ -115,6 +115,7 @@ qt_add_qml_module(tpqml
         qml/TrendChart.qml
         qml/ExerciseHistoryDialog.qml
         qml/AttemptField.qml
+        qml/KgValidator.qml
         qml/CompetitionsPage.qml
         qml/MazPane.qml
         qml/ItpGrid.qml

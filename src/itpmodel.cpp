@@ -209,13 +209,13 @@ QString ItpModel::warning(int row, int column) const
     if (percent())
         return value(row, column) > tmk.bw ? text + QLatin1Char('.') + who : QString();
     // An ITP in kg: the cap as the ITP of a RO would round it
-    const int target = Planning::targetFor(m_athlete, e);
+    const double target = Planning::targetFor(m_athlete, e);
     if (target <= 0)
         return {};
-    const int cap = Planning::roundToStep(tmk.bw * target / 100.0, Planning::weightStep());
+    const double cap = Planning::roundToStep(tmk.bw * target / 100.0, Planning::weightStep());
     if (value(row, column) <= cap)
         return {};
-    return text + QStringLiteral(", %1 kg bei %2 kg Ziel.").arg(cap).arg(target);
+    return text + QStringLiteral(", %1 kg bei %2 kg Ziel.").arg(Steps::kgText(cap), Steps::kgText(target));
 }
 
 QString ItpModel::bandTip(int exercise, int kind) const
@@ -251,8 +251,8 @@ QString ItpModel::proposal(int row, int column) const
     if (k != Wh && k != Mhg && k != Bw)
         return {};
     const WeekTarget t = m_ro.value({monday, exerciseOf(column)});
-    const int v = k == Wh ? t.wh : k == Mhg ? t.mhg : t.bw;
-    return v > 0 ? QString::number(v) : QString();
+    const double v = k == Wh ? t.wh : k == Mhg ? t.mhg : t.bw;
+    return v > 0 ? Steps::kgText(v) : QString();
 }
 
 bool ItpModel::takeProposal(int row, int column)
@@ -298,7 +298,7 @@ int ItpModel::takeWeek(int row)
     return changed;
 }
 
-int ItpModel::value(int row, int column) const
+double ItpModel::value(int row, int column) const
 {
     const QDate monday = m_from.addDays(7 * row);
     const Kind k = kindOf(column);
@@ -339,7 +339,7 @@ QVariant ItpModel::data(const QModelIndex &index, int role) const
             double sum = 0;
             int n = 0;
             for (int r = 0; r < m_weeks; ++r) {
-                const int v = value(r, col);
+                const double v = value(r, col);
                 if (v > 0) {
                     sum += v;
                     ++n;
@@ -351,9 +351,9 @@ QVariant ItpModel::data(const QModelIndex &index, int role) const
         if (k == Position)
             return m_meta.value(m_from.addDays(7 * row)).position;
         if (k == Load)
-            return Planning::loadText(value(row, col));
-        const int v = value(row, col);
-        return v > 0 ? QString::number(v) : QString();
+            return Planning::loadText(int(value(row, col)));
+        const double v = value(row, col);
+        return v > 0 ? Steps::kgText(v) : QString();
     }
     }
     return {};
@@ -387,8 +387,10 @@ bool ItpModel::setData(const QModelIndex &index, const QVariant &value, int role
         WeekTarget t = m_targets.value({monday, exercise});
         t.monday = monday;
         t.exercise = exercise;
-        const int v = qBound(0, text.toInt(), 9999);
-        (k == Wh ? t.wh : k == Mhg ? t.mhg : t.bw) = v;
+        if (k == Wh)
+            t.wh = qBound(0, text.toInt(), 9999);
+        else
+            (k == Mhg ? t.mhg : t.bw) = Steps::kgValue(text);
         ok = Planning::setTarget(m_owner, t);
         if (ok)
             m_targets.insert({monday, exercise}, t);

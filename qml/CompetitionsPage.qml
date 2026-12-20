@@ -95,7 +95,7 @@ Page {
 
     function updateTotal() {
         const s = best(attempts(snatchRepeater)), c = best(attempts(cjRepeater))
-        totalLabel.text = s > 0 && c > 0 ? String(s + c) : "–"
+        totalLabel.text = s > 0 && c > 0 ? Store.kgText(s + c) : "–"
     }
 
     Shortcut {
@@ -243,7 +243,7 @@ Page {
                         Label { text: modelData.dateText; Layout.preferredWidth: 80 }
                         Label { text: modelData.typeName; Layout.preferredWidth: 28; color: Styles.TokenInterface.semantics.text_muted }
                         Label { text: modelData.name || modelData.place; Layout.fillWidth: true; elide: Text.ElideRight }
-                        Label { text: modelData.total > 0 ? modelData.total : "–"; font.bold: true }
+                        Label { text: modelData.total > 0 ? Store.kgText(modelData.total) : "–"; font.bold: true }
                     }
                 }
             }

@@ -39,6 +39,12 @@ QString fmt(double v, int decimals = 0, bool sign = false)
     return s;
 }
 
+// A top weight in kg shows its half kilo, one in percent one decimal
+QString fmtBw(double v, bool percent)
+{
+    return has(v) && !percent ? Steps::kgText(v) : fmt(v, 1);
+}
+
 Basis basisFrom(const QString &b)
 {
     if (b == QLatin1String("P"))
@@ -100,18 +106,18 @@ QList<Cells> sectionTable(const Section &s, bool summary, bool itp)
     for (const Row &r : s.rows) {
         const int d = r.percent ? pr : 0;
         auto line = [&](const QString &label, const QList<double> &weekly, int wd, double a, double b, double c,
-                        int ad, int bd, int cd, bool first, bool trend = true) {
+                        int ad, int bd, int cd, bool first, bool trend = true, bool top = false) {
             Cells v{Cell{first ? r.name : QString(), true}, Cell{label}};
             if (!summary) {
                 for (double x : weekly)
-                    v.append(Cell{fmt(x, wd)});
+                    v.append(Cell{top ? fmtBw(x, r.percent) : fmt(x, wd)});
             }
-            v += Report::cells({fmt(a, ad), fmt(b, bd), fmt(c, cd, trend)});
+            v += Report::cells({top ? fmtBw(a, r.percent) : fmt(a, ad), fmt(b, bd), fmt(c, cd, trend)});
             rows.append(v);
         };
         line(QStringLiteral("Wh"), r.wh, 0, r.whTotal, r.whPerWeek, r.whTrend, 0, 1, 1, true);
         line(QStringLiteral("Mhg"), r.mhg, d, r.mhgMax, r.mhgPeriod, r.mhgTrend, d, d, 1, false);
-        line(QStringLiteral("BW"), r.bw, d, r.bwMax, r.mhgTop30, r.bwTrend, d, d, 1, false);
+        line(QStringLiteral("BW"), r.bw, d, r.bwMax, r.mhgTop30, r.bwTrend, d, d, 1, false, true, true);
         if (!itp)
             line(QStringLiteral("SG"), r.sg, 1, r.sgMean, r.sgTop30, r.failed, 1, 1, 0, false, false);
         // In how many sessions it is: IDA's "Anw"
@@ -212,7 +218,7 @@ void addLoadTable(Report::Document &doc, const LoadTable &t, int exercise)
     head.append(Cell{QStringLiteral("ges.")});
     rows.append(head);
     for (int i = 0; i < t.kg.size(); ++i) {
-        Cells v{Cell{QString::number(t.kg[i])}};
+        Cells v{Cell{Steps::kgText(t.kg[i])}};
         for (int r : t.reps[i])
             v.append(Cell{r > 0 ? QString::number(r) : QString()});
         v.append(Cell{QString::number(t.totals[i]), true});
@@ -312,7 +318,7 @@ QVariantMap AnalysisApi::individual(const QVariantMap &p) const
                 QStringList &v = byKey[r.key];
                 while (v.size() < i * 3)
                     v.append(QString());
-                v << fmt(r.whTotal) << fmt(r.mhgPeriod, r.percent ? 1 : 0) << fmt(r.bwMax, r.percent ? 1 : 0);
+                v << fmt(r.whTotal) << fmt(r.mhgPeriod, r.percent ? 1 : 0) << fmtBw(r.bwMax, r.percent);
                 names[r.key] = r.name;
             }
         }
@@ -349,8 +355,8 @@ QVariantMap AnalysisApi::individual(const QVariantMap &p) const
             rows.append(head);
             for (const SetSizeBests &b : bests) {
                 Cells row{Cell{QStringLiteral("%1 %2").arg(b.exercise).arg(Catalog::name(b.exercise)), true}};
-                for (int kg : b.kg)
-                    row.append(Cell{kg > 0 ? QString::number(kg) : QString()});
+                for (double kg : b.kg)
+                    row.append(Cell{kg > 0 ? Steps::kgText(kg) : QString()});
                 rows.append(row);
             }
             doc.table(rows);
@@ -400,7 +406,10 @@ QVariantMap AnalysisApi::group(const QVariantMap &p) const
                                    QStringLiteral("Trend BW")}));
     }
 
+    // Only who is ticked "Auswahl" in the MAZ, as in the old program
     for (const MazAthlete &ma : Planning::mazAthletes(mazId)) {
+        if (!ma.selected)
+            continue;
         Params params;
         params.athleteId = ma.athleteId;
         params.from = maz.from;
@@ -417,13 +426,13 @@ QVariantMap AnalysisApi::group(const QVariantMap &p) const
                 wh += has(r.whTotal) ? r.whTotal : 0;
                 tonnage += has(r.whTotal) && has(r.mhgPeriod) ? r.whTotal * r.mhgPeriod : 0;
             }
-            int best = 0;
+            double best = 0;
             for (const Competition &c : Competitions::between(ma.athleteId, maz.from, maz.to.addDays(6)))
                 best = qMax(best, c.total());
             rows.append(Report::cells({name, QString::number(s.countedWeeks), fmt(s.sessions), fmt(wh),
                                        fmt(s.countedWeeks ? wh / s.countedWeeks : none, 1),
                                        fmt(wh > 0 ? tonnage / wh : none), fmt(tonnage / 1000.0, 1),
-                                       best > 0 ? QString::number(best) : QString()}));
+                                       best > 0 ? Steps::kgText(best) : QString()}));
         } else if (mode == 1) {
             Cells v{Cell{name}};
             double all = 0;
@@ -445,7 +454,7 @@ QVariantMap AnalysisApi::group(const QVariantMap &p) const
                     r = x;
             }
             const int d = r.percent ? 1 : 0;
-            rows.append(Report::cells({name, fmt(r.whTotal), fmt(r.bwMax, d), fmt(r.mhgPeriod, d),
+            rows.append(Report::cells({name, fmt(r.whTotal), fmtBw(r.bwMax, r.percent), fmt(r.mhgPeriod, d),
                                        fmt(r.mhgTop30, d), fmt(r.bwTrend, 1, true)}));
         }
     }
@@ -519,8 +528,8 @@ QVariantMap AnalysisApi::dataCheck(const QVariantMap &p) const
                                                           from.addDays(7 * weeks - 1))) {
             Cells r = Report::cells({a.value(QStringLiteral("displayName")).toString(), Dates::text(c.date),
                                      Competitions::typeShortNames().value(c.type), c.name, fmt(c.bodyWeight, 1),
-                                     QString::number(c.bestSnatch()), QString::number(c.bestCleanJerk())});
-            r.append(Cell{QString::number(c.total()), true});
+                                     Steps::kgText(c.bestSnatch()), Steps::kgText(c.bestCleanJerk())});
+            r.append(Cell{Steps::kgText(c.total()), true});
             rows.append(r);
         }
     }

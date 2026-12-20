@@ -96,7 +96,7 @@ Frame {
                 horizontalAlignment: Text.AlignRight
                 elide: Text.ElideLeft
                 text: "WH " + (row.rowStats.wh || 0) + " · MHG " + (row.rowStats.mhg || 0)
-                      + " · BW " + (row.rowStats.bw || 0) + (row.rowStats.repsSets ? " " + row.rowStats.repsSets : "")
+                      + " · BW " + (row.rowStats.bwText || "0") + (row.rowStats.repsSets ? " " + row.rowStats.repsSets : "")
                 font.bold: true
                 font.pixelSize: 12
             }

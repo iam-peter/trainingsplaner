@@ -37,6 +37,11 @@ QVariant intOrNull(int v)
     return v == 0 ? QVariant() : QVariant(v);
 }
 
+QVariant kgOrNull(double v)
+{
+    return v == 0 ? QVariant() : QVariant(v);
+}
+
 bool exec(QSqlQuery &q)
 {
     if (q.exec())
@@ -185,10 +190,10 @@ QList<MazAthlete> mazAthletes(const QString &mazId)
         a.mazId = q.value(0).toString();
         a.athleteId = q.value(1).toString();
         a.weightClass = q.value(2).toInt();
-        a.targetSnatch = q.value(3).toInt();
-        a.targetCleanJerk = q.value(4).toInt();
-        a.compSnatch = q.value(5).toInt();
-        a.compCleanJerk = q.value(6).toInt();
+        a.targetSnatch = q.value(3).toDouble();
+        a.targetCleanJerk = q.value(4).toDouble();
+        a.compSnatch = q.value(5).toDouble();
+        a.compCleanJerk = q.value(6).toDouble();
         a.note = q.value(7).toString();
         a.selected = q.value(8).isNull() || q.value(8).toBool();
         list.append(a);
@@ -205,10 +210,10 @@ bool saveMazAthlete(const MazAthlete &a)
     q.addBindValue(a.mazId);
     q.addBindValue(a.athleteId);
     q.addBindValue(intOrNull(a.weightClass));
-    q.addBindValue(intOrNull(a.targetSnatch));
-    q.addBindValue(intOrNull(a.targetCleanJerk));
-    q.addBindValue(intOrNull(a.compSnatch));
-    q.addBindValue(intOrNull(a.compCleanJerk));
+    q.addBindValue(kgOrNull(a.targetSnatch));
+    q.addBindValue(kgOrNull(a.targetCleanJerk));
+    q.addBindValue(kgOrNull(a.compSnatch));
+    q.addBindValue(kgOrNull(a.compCleanJerk));
     q.addBindValue(a.selected ? 1 : 0);
     q.addBindValue(a.note);
     q.addBindValue(kUser);
@@ -253,8 +258,8 @@ QList<WeekTarget> targets(const QString &owner, const QDate &fromMonday, const Q
         t.monday = date(q.value(0));
         t.exercise = q.value(1).toInt();
         t.wh = q.value(2).toInt();
-        t.mhg = q.value(3).toInt();
-        t.bw = q.value(4).toInt();
+        t.mhg = q.value(3).toDouble();
+        t.bw = q.value(4).toDouble();
         t.bwReps = q.value(5).toInt();
         t.bwSets = q.value(6).toInt();
         list.append(t);
@@ -276,8 +281,8 @@ bool setTarget(const QString &owner, const WeekTarget &t)
     q.addBindValue(iso(t.monday));
     q.addBindValue(t.exercise);
     q.addBindValue(intOrNull(t.wh));
-    q.addBindValue(intOrNull(t.mhg));
-    q.addBindValue(intOrNull(t.bw));
+    q.addBindValue(kgOrNull(t.mhg));
+    q.addBindValue(kgOrNull(t.bw));
     q.addBindValue(intOrNull(t.bwReps));
     q.addBindValue(intOrNull(t.bwSets));
     q.addBindValue(kUser);
@@ -402,7 +407,7 @@ int scaleTargets(const QString &owner, const QDate &fromMonday, const QDate &toM
     if (owner.isEmpty() || !fromMonday.isValid() || toMonday < fromMonday || factor <= 0 || values == 0)
         return -1;
     auto reps = [factor](int v) { return v > 0 ? qMax(1, qRound(v * factor)) : 0; };
-    auto weight = [factor, step](int v) { return v > 0 ? qMax(1, roundToStep(v * factor, step)) : 0; };
+    auto weight = [factor, step](double v) { return v > 0 ? qMax(1.0, roundToStep(v * factor, step)) : 0.0; };
     QSqlDatabase d = QSqlDatabase::database();
     d.transaction();
     bool ok = true;
@@ -457,11 +462,11 @@ int trainingWeek(const Maz &m, const QDate &mainWeek, const QDate &monday)
     return int(monday.daysTo(mainWeek) / 7) + 1;
 }
 
-int roundToStep(double kg, double step)
+double roundToStep(double kg, double step)
 {
     if (step <= 0)
         step = 1;
-    return int(std::floor(std::round(kg / step) * step + 1e-9));
+    return Steps::roundKg(std::round(kg / step) * step);
 }
 
 double weightStep()
@@ -474,7 +479,7 @@ double weightStep()
 // grip refer to the snatch target, those with a narrow grip and the squats
 // to the clean & jerk target, which the catalogue's lift says. Complexes
 // (negative numbers) take the mean of both: not confirmed yet.
-int targetFor(const MazAthlete &a, int exercise)
+double targetFor(const MazAthlete &a, int exercise)
 {
     if (exercise < 0)
         return (a.targetSnatch + a.targetCleanJerk) / 2;
@@ -486,9 +491,9 @@ int targetFor(const MazAthlete &a, int exercise)
 
 WeekTarget fromRo(WeekTarget ro, const MazAthlete &a, double weightStep)
 {
-    const int target = targetFor(a, ro.exercise);
-    ro.mhg = ro.mhg > 0 ? roundToStep(ro.mhg * target / 100.0, weightStep) : 0;
-    ro.bw = ro.bw > 0 ? roundToStep(ro.bw * target / 100.0, weightStep) : 0;
+    const double target = targetFor(a, ro.exercise);
+    ro.mhg = ro.mhg > 0 ? roundToStep(ro.mhg * target / 100.0, weightStep) : 0.0;
+    ro.bw = ro.bw > 0 ? roundToStep(ro.bw * target / 100.0, weightStep) : 0.0;
     return ro;
 }
 
@@ -525,7 +530,7 @@ bool itpFromRo(const QString &mazId, const QString &athleteId, double weightStep
     QList<QPair<QPair<QDate, int>, QList<Step>>> converted;
     while (ok && q.next()) {
         const int exercise = q.value(1).toInt();
-        const int target = targetFor(athlete, exercise);
+        const double target = targetFor(athlete, exercise);
         QList<Step> steps = Steps::parse(q.value(2).toString());
         for (Step &s : steps)
             s.kg = roundToStep(s.kg * target / 100.0, weightStep);
@@ -563,15 +568,19 @@ QList<Step> parseStepsText(const QString &text, bool *ok)
 {
     QList<Step> steps;
     bool good = true;
-    const QStringList parts = text.split(QRegularExpression(QStringLiteral("[\\s;,]+")), Qt::SkipEmptyParts);
+    // A comma between the steps separates them; one in a weight ("62,5/3/2")
+    // is its decimal comma. As in StepsEditor.qml.
+    static const QRegularExpression decimal(QStringLiteral("(^|[\\s;,])(\\d+),(\\d)(?=$|[\\s;,/])"));
+    static const QRegularExpression separator(QStringLiteral("[\\s;,]+"));
+    const QStringList parts = QString(text).replace(decimal, QStringLiteral("\\1\\2.\\3")).split(separator, Qt::SkipEmptyParts);
     for (const QString &p : parts) {
         const QStringList n = p.split(QLatin1Char('/'));
         Step s;
         bool a = false, b = true, c = true;
-        s.kg = n.value(0).toInt(&a);
+        s.kg = Steps::kgValue(n.value(0), &a);
         s.reps = n.size() > 1 ? n[1].toInt(&b) : 1;
         s.sets = n.size() > 2 ? n[2].toInt(&c) : 1;
-        if (!a || !b || !c || n.size() > 3 || s.kg <= 0 || s.kg > 999 || s.reps <= 0 || s.reps > 999
+        if (!a || !b || !c || n.size() > 3 || s.kg <= 0 || s.reps <= 0 || s.reps > 99
             || s.sets <= 0 || s.sets > 99) {
             good = false;
             continue;
@@ -587,7 +596,7 @@ QString stepsText(const QList<Step> &steps)
 {
     QStringList parts;
     for (const Step &s : steps)
-        parts.append(QStringLiteral("%1/%2/%3").arg(s.kg).arg(s.reps).arg(qMax(1, s.sets)));
+        parts.append(QStringLiteral("%1/%2/%3").arg(Steps::kgText(s.kg)).arg(s.reps).arg(qMax(1, s.sets)));
     return parts.join(QLatin1Char(' '));
 }
 

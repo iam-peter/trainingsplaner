@@ -82,6 +82,29 @@ Item {
             compare(e.value().map(s => s.kg), [60, 65, 72])
         }
 
+        function test_halfKilos() {
+            const e = createTemporaryObject(stepsComponent, window)
+            startIn(e)
+            type("62,5")
+            compare(e.steps[0].kg, 62.5)
+            keyClick("/")
+            compare(findChild(e, "notationField").text, "62,5/")
+            type("3/2 70,5/2/2")
+            keyClick(Qt.Key_Return)
+            compare(e.value().map(s => s.kg), [62.5, 70.5])
+            compare(findChild(e, "kg0").text, "62,5")
+            compare(e.notation(), "62,5/3/2 70,5/2/2")
+            // A comma between steps still separates them
+            compare(e.parseNotation("70/3/2,82,5/1/2,90").map(s => s.kg), [70, 82.5, 90])
+            // ↑ and ↓ stay on the 2.5 kg grid
+            const field = findChild(e, "kg0")
+            field.forceActiveFocus()
+            keyClick(Qt.Key_Up)
+            compare(field.text, "65")
+            keyClick(Qt.Key_Down)
+            compare(field.text, "62,5")
+        }
+
         function test_failedAttemptsInTheIst() {
             const e = createTemporaryObject(stepsComponent, window, { actual: true })
             startIn(e)

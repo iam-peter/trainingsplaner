@@ -19,14 +19,14 @@ struct Competition
     QString name;
     QString place;
     double bodyWeight = 0;
-    int snatch[3] = {0, 0, 0};
-    int cleanJerk[3] = {0, 0, 0};
+    double snatch[3] = {0, 0, 0};
+    double cleanJerk[3] = {0, 0, 0};
     QString note;
 
-    int bestSnatch() const;
-    int bestCleanJerk() const;
+    double bestSnatch() const;
+    double bestCleanJerk() const;
     // Zweikampf: best valid snatch + best valid clean & jerk, 0 if one is missing
-    int total() const;
+    double total() const;
 };
 
 namespace Competitions {
@@ -46,9 +46,9 @@ struct Point
 {
     QString label;
     QDate date;
-    int total = 0;
-    int snatch = 0;
-    int cleanJerk = 0;
+    double total = 0;
+    double snatch = 0;
+    double cleanJerk = 0;
     double bodyWeight = 0; // at the period's best total
 };
 QList<Point> bestResults(const QList<Competition> &list, int period);

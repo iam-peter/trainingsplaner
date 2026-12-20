@@ -54,6 +54,7 @@ QVariantMap statsMap(const Stats &s)
         {QStringLiteral("wh"), s.wh},
         {QStringLiteral("mhg"), s.mhg},
         {QStringLiteral("bw"), s.bw},
+        {QStringLiteral("bwText"), Steps::kgText(s.bw)},
         {QStringLiteral("repsSets"), s.bwRepsSets()},
         {QStringLiteral("tonnage"), s.tonnage},
         {QStringLiteral("empty"), s.isEmpty()},
@@ -78,7 +79,7 @@ QList<Step> stepsFromList(const QVariantList &list)
     for (const QVariant &v : list) {
         const QVariantMap m = v.toMap();
         Step s;
-        s.kg = m.value(QStringLiteral("kg")).toInt();
+        s.kg = Steps::roundKg(m.value(QStringLiteral("kg")).toDouble());
         s.reps = m.value(QStringLiteral("reps")).toInt();
         s.sets = m.value(QStringLiteral("sets")).toInt();
         s.failed = m.value(QStringLiteral("failed")).toInt();
@@ -99,7 +100,7 @@ QVariantMap entryToMap(const Entry &e)
     switch (e.kind) {
     case Entry::Weights:
         line = st.isEmpty() ? QString()
-                            : QStringLiteral("%1  %2  %3  %4").arg(st.wh).arg(st.mhg).arg(st.bw).arg(st.bwRepsSets());
+                            : QStringLiteral("%1  %2  %3  %4").arg(st.wh).arg(st.mhg).arg(Steps::kgText(st.bw)).arg(st.bwRepsSets());
         break;
     case Entry::ExerciseText:
         line = e.text;
@@ -855,7 +856,7 @@ void Store::setShowPreviousWeek(bool on)
     emit settingsChanged();
 }
 
-int Store::stepWeight(int kg, int direction) const
+double Store::stepWeight(double kg, int direction) const
 {
     return Steps::nextWeight(kg, weightStep(), direction);
 }
@@ -1061,7 +1062,7 @@ QVariantMap Store::week(const QString &athleteId, const QString &monday,
                              .arg(ex.exercise, 2)
                              .arg(ex.stats.wh, 3)
                              .arg(ex.stats.mhg, 3)
-                             .arg(ex.stats.bw, 3)
+                             .arg(Steps::kgText(ex.stats.bw), 3)
                              .arg(ex.stats.bwRepsSets(), 5));
         }
         groups.append(QVariantMap{
@@ -1493,7 +1494,7 @@ QString stepsText(const QList<Step> &steps)
 {
     QStringList parts;
     for (const Step &s : steps)
-        parts.append(QStringLiteral("%1/%2/%3").arg(s.kg).arg(s.reps).arg(qMax(1, s.sets)));
+        parts.append(QStringLiteral("%1/%2/%3").arg(Steps::kgText(s.kg)).arg(s.reps).arg(qMax(1, s.sets)));
     return parts.join(QStringLiteral("  "));
 }
 
@@ -1555,8 +1556,8 @@ QString Store::saveCompetition(const QVariantMap &m, const QString &oldDate, con
     const QVariantList sn = m.value(QStringLiteral("snatch")).toList();
     const QVariantList cj = m.value(QStringLiteral("cleanJerk")).toList();
     for (int i = 0; i < 3; ++i) {
-        c.snatch[i] = qBound(-999, sn.value(i).toInt(), 999);
-        c.cleanJerk[i] = qBound(-999, cj.value(i).toInt(), 999);
+        c.snatch[i] = Steps::roundKg(qBound(-999.0, sn.value(i).toDouble(), 999.0));
+        c.cleanJerk[i] = Steps::roundKg(qBound(-999.0, cj.value(i).toDouble(), 999.0));
     }
     c.note = m.value(QStringLiteral("note")).toString().trimmed();
     const QDate od = QDate::fromString(oldDate, Qt::ISODate);
@@ -1779,7 +1780,8 @@ QVariantMap Store::athleteListReport(const QVariantList &ids) const
         const QVariantMap attributes = a.value(QStringLiteral("attributes")).toMap();
         const Athlete athlete = Database::athlete(id);
         const int ak = Youth::ageClass(athlete.born, today);
-        int snatch = 0, cleanJerk = 0, total = 0, totalYear = 0;
+        double snatch = 0, cleanJerk = 0, total = 0;
+        int totalYear = 0;
         double bodyWeight = 0;
         for (const Competition &c : Competitions::forAthlete(id)) { // newest first
             if (bodyWeight <= 0 && c.bodyWeight > 0 && c.date <= today)
@@ -1791,14 +1793,14 @@ QVariantMap Store::athleteListReport(const QVariantList &ids) const
                 totalYear = c.date.year();
             }
         }
-        auto kg = [](int v) { return v > 0 ? QString::number(v) : QString(); };
+        auto kg = [](double v) { return v > 0 ? Steps::kgText(v) : QString(); };
         Report::Cells row = Report::cells({a.value(QStringLiteral("displayName")).toString(), Dates::text(athlete.born),
                                            ak > 0 ? QString::number(ak) : QString(),
                                            attributes.value(QStringLiteral("Kader")).toString(),
                                            attributes.value(QStringLiteral("Verein")).toString(),
                                            Youth::weightClassFor(int(athlete.sex), ak, bodyWeight), kg(snatch),
                                            kg(cleanJerk),
-                                           total > 0 ? QStringLiteral("%1 (%2)").arg(total).arg(totalYear) : QString()});
+                                           total > 0 ? QStringLiteral("%1 (%2)").arg(Steps::kgText(total)).arg(totalYear) : QString()});
         row[0].bold = true;
         rows.append(row);
     }
@@ -1857,7 +1859,7 @@ QVariantMap Store::weekContext(const QString &athleteId, const QString &monday) 
     bool groupOwn[Catalog::summaryGroups] = {};
     double weighted = 0;
     int whSum = 0;
-    int bwMax = 0;
+    double bwMax = 0;
     const QList<WeekTarget> targets = Planning::targets(athleteId, m, m);
     for (const WeekTarget &t : targets) {
         if (t.exercise < 0 && -t.exercise <= Catalog::summaryGroups && t.wh > 0) {
@@ -1870,6 +1872,7 @@ QVariantMap Store::weekContext(const QString &athleteId, const QString &monday) 
             continue;
         targetPer.insert(QString::number(t.exercise), QVariantMap{
             {QStringLiteral("wh"), t.wh}, {QStringLiteral("mhg"), t.mhg}, {QStringLiteral("bw"), t.bw},
+            {QStringLiteral("mhgText"), Steps::kgText(t.mhg)}, {QStringLiteral("bwText"), Steps::kgText(t.bw)},
             {QStringLiteral("repsSets"), t.bwReps > 0 ? QStringLiteral("%1/%2").arg(t.bwReps).arg(t.bwSets) : QString()}});
         const Exercise *e = t.exercise > 0 ? Catalog::find(t.exercise) : nullptr;
         const int group = t.exercise < 0 ? -t.exercise : (e ? e->group : 0);
@@ -1881,7 +1884,7 @@ QVariantMap Store::weekContext(const QString &athleteId, const QString &monday) 
         if (t.exercise > 0)
             groupWh[group - 1] += t.wh;
         if (t.wh > 0 && t.mhg > 0) {
-            weighted += double(t.wh) * t.mhg;
+            weighted += t.wh * t.mhg;
             whSum += t.wh;
         }
         bwMax = qMax(bwMax, t.bw);
@@ -2258,7 +2261,7 @@ QVariantMap Store::youthStatus(const QString &athleteId, const QString &date) co
                 norm = n.value(QStringLiteral("total")).toInt();
         }
     }
-    int best = 0;
+    double best = 0;
     QDate bestDate;
     for (const Competition &c : comps) {
         if (c.date.year() == at.year() && c.date <= at && c.total() > best) {
@@ -2276,9 +2279,9 @@ QVariantMap Store::youthStatus(const QString &athleteId, const QString &date) co
                                   : QStringLiteral("AK %1 bis %2 kg").arg(ak).arg(row);
         text = QStringLiteral("Norm DM Nachwuchs %1: %2 kg").arg(where).arg(norm);
         if (reached)
-            text += QStringLiteral(" – erfüllt (%1 kg, %2)").arg(best).arg(Dates::text(bestDate));
+            text += QStringLiteral(" – erfüllt (%1 kg, %2)").arg(Steps::kgText(best)).arg(Dates::text(bestDate));
         else if (best > 0)
-            text += QStringLiteral(" – noch %1 kg (bisher %2 kg)").arg(norm - best).arg(best);
+            text += QStringLiteral(" – noch %1 kg (bisher %2 kg)").arg(Steps::kgText(norm - best)).arg(Steps::kgText(best));
         else
             text += QStringLiteral(" – in %1 noch kein Zweikampf").arg(at.year());
     }
@@ -2478,6 +2481,7 @@ QVariantList Store::exerciseHistory(const QString &athleteId, const QString &mon
             {QStringLiteral("day"), Weeks::dayName(it->day) + QStringLiteral(" (%1. TE)").arg(it->number)},
             {QStringLiteral("date"), Dates::text(it->monday.addDays(it->day - 1))},
             {QStringLiteral("bw"), st.bw},
+            {QStringLiteral("bwText"), Steps::kgText(st.bw)},
             {QStringLiteral("mhg"), st.mhg},
             {QStringLiteral("wh"), st.wh},
             {QStringLiteral("repsSets"), st.bwRepsSets()},

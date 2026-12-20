@@ -389,7 +389,7 @@ FocusScope {
                 font.bold: true
                 elide: Text.ElideRight
                 text: "Woche:  WH " + (editor.weekStats.wh || 0) + " · MHG " + (editor.weekStats.mhg || 0)
-                      + " · BW " + (editor.weekStats.bw || 0) + (editor.weekStats.repsSets ? " (" + editor.weekStats.repsSets + ")" : "")
+                      + " · BW " + (editor.weekStats.bwText || "0") + (editor.weekStats.repsSets ? " (" + editor.weekStats.repsSets + ")" : "")
                       + " · " + ((editor.weekStats.tonnage || 0) / 1000).toLocaleString(Qt.locale("de_DE"), "f", 1) + " t"
             }
             Label {
@@ -400,7 +400,7 @@ FocusScope {
                 Layout.fillWidth: true
                 elide: Text.ElideRight
                 text: prev ? "Vorwoche" + (editor.context.previous.variant === "P" ? " (Plan)" : "")
-                             + ":  WH " + prev.wh + " · MHG " + prev.mhg + " · BW " + prev.bw : ""
+                             + ":  WH " + prev.wh + " · MHG " + prev.mhg + " · BW " + prev.bwText : ""
                 color: Styles.TokenInterface.semantics.text_muted
             }
             Label {
@@ -409,7 +409,7 @@ FocusScope {
                 visible: itp !== null && itp.has
                 Layout.fillWidth: true
                 wrapMode: Text.Wrap
-                text: itp ? "ITP:  WH " + itp.wh + " · MHG " + itp.mhg + " · BW " + itp.bw
+                text: itp ? "ITP:  WH " + itp.wh + " · MHG " + itp.mhgText + " · BW " + itp.bwText
                             + (itp.steps !== "" ? "   Laststufen ITP: " + itp.steps : "") : ""
                 color: Styles.TokenInterface.semantics.primary_default
             }

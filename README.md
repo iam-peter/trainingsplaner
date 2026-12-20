@@ -63,7 +63,8 @@ updates and uninstalling.
   competitions at the side, "Alle Sportler" for everyone's, printable.
 - **Session panel**: a session opens beside the week, not over it (or in a
   window of its own): weight exercises (kg, reps per set "SG", sets "ANZ",
-  failed attempts "UG" in actual weeks), general exercises as text with
+  failed attempts "UG" in actual weeks, left out of WH, MHG and
+  tonnage; half kilos too), general exercises as text with
   total reps (4x12 gives 48), free text lines, times and a note. Each line
   shows the session's and the week's WH, MHG and BW beside last week and
   the ITP. The next weight is proposed by the athlete's usual jump, ↑/↓
@@ -140,7 +141,8 @@ What comes next: [docs/ROADMAP.md](docs/ROADMAP.md).
 Users of the older WinWoTA XP 2.61 can bring their data along: export it
 there ("Datenexport", option *komplett*, gives `winwotaxp.bak`), then use
 **Importieren** in the dumbbell menu here. The exercise numbers are the same. Rows are
-merged by key and timestamp, so importing again is safe.
+merged by key and timestamp, so importing again is safe. Exports go out in
+the old program's form too; see [Old storage format](#old-storage-format).
 
 This is an independent project. It is not affiliated with, endorsed by or
 derived from the code of IAT Leipzig, the BVDG or WinWoTA; the names only
@@ -168,8 +170,10 @@ program starts with the one used last. The first one is
 `%APPDATA%\Trainingsplaner\Trainingsplaner\trainingsplaner.sqlite`;
 the open file is shown under *Einstellungen*. *Speichern unter* makes a
 consistent copy, also for a backup. The program opens only a file of its
-own table layout (`sql/schema.sql`); one of another version, or any other
-file, is refused, not changed.
+own table layout (`sql/schema.sql`). A file of layout 2 (version 0.4.0) is
+converted when it is opened, after a copy of it as it was is put beside it
+(`name.schema2.sqlite` or `.trainingsplaner`); version 0.4.0 no longer opens the converted file.
+One of any other version, or any other file, is refused, not changed.
 
 ## Releases
 
@@ -233,8 +237,24 @@ To release: bump `project(... VERSION ...)` in `CMakeLists.txt`, wait for
 ### Old storage format
 
 Weight steps are stored in `te_ueb.lststbem` as nine-digit blocks separated
-by `;`: `KKK RRR SS F` = kg, reps per set, sets, failed attempts. Example:
-`012003030;015003020` = 12 kg 3×3, 15 kg 3×2 → WH 15, MHG 13, BW 15 (3/2).
+by `;`: `KKKK RR SS F` = kg × 10, reps per set, sets, failed attempts.
+Example: `012003030;015003020` = 12 kg 3×3, 15 kg 3×2 → WH 15, MHG 13, BW 15
+(3/2); `062503021` = 62.5 kg 3×2 with one failed rep → WH 5. This program
+stores the steps the same way. The rest is converted on import and export:
+
+| In the files | Here |
+|---|---|
+| `wk`: attempts and total × 10, body weight `gew` × 100 | kg |
+| `maz_sp`: targets and results × 10 | kg |
+| `ueb`: `mhg` and `bw` × 10, also the framework plans' percents | kg or % |
+| `spinfo.info_zahl` × 10, 100, … by the kind's decimals (KG 2, KF 1) | the number |
+| framework plans (`ueb`, `wo`) under the macrocycle's plain id | owner `#` + id |
+| `ueb.ueb` 101–107 for K1–K7 | exercise −1 … −7 |
+| `ueb.ueb` 115 and 117, the totals K1–5 and K1–7 | not stored; computed again for an export |
+| `te_ueb` with `spi` "S", the ITP's weight steps, a row per weight | table `planned_steps`, a row per week and exercise |
+
+The decimals of `spinfo` are those the old program came with; whoever
+changed them there has to set those numbers right after the import.
 
 ## Data protection
 

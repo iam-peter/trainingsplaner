@@ -1,12 +1,16 @@
 #include "bakimport.h"
 
 #include "database.h"
+#include "steps.h"
 #include "tables.h"
 
 #include <QFile>
+#include <QSet>
 #include <QSqlDatabase>
 #include <QSqlError>
 #include <QSqlQuery>
+
+#include <cmath>
 
 namespace {
 
@@ -177,6 +181,7 @@ QString Result::summary() const
     }
     if (ignoredStatements > 0)
         lines.append(QStringLiteral("%1 Anweisungen übersprungen").arg(ignoredStatements));
+    lines += notes;
     for (const QString &e : errors.mid(0, 10))
         lines.append(QStringLiteral("Fehler: ") + e);
     if (errors.size() > 10)
@@ -268,13 +273,45 @@ QList<Row> parse(const QString &text, int *ignoredStatements, QStringList *error
     return rows;
 }
 
-Result importText(const QString &text, bool ignoreTimestamps)
-{
-    Result r;
-    const QList<Row> rows = parse(text, &r.ignoredStatements, &r.errors);
+namespace {
 
-    QSqlDatabase d = QSqlDatabase::database();
-    d.transaction();
+// A row to merge, by the files' column names
+struct Incoming
+{
+    const TableSpec *spec;
+    QVariantMap v;
+    bool scaled = true; // numbers as the old program wrote them
+};
+
+QSet<QString> idsOf(const char *table)
+{
+    QSet<QString> ids;
+    QSqlQuery q;
+    if (q.exec(QStringLiteral("SELECT id FROM %1").arg(QLatin1String(table)))) {
+        while (q.next())
+            ids.insert(q.value(0).toString());
+    }
+    return ids;
+}
+
+bool isDeleted(const QVariantMap &v)
+{
+    return v.value(QStringLiteral("del")).toString() == QLatin1String("Y");
+}
+
+// From the old program's form to this one's:
+//  - a framework plan's rows carry the macrocycle's plain id, here '#' + id
+//  - ueb 101-107 are the complexes K1-K7, here -1..-7; 115 and 117 their
+//    totals K1-5 and K1-7, which follow from them
+//  - planned weight steps are te_ueb rows with spi "S", several per week
+//    and exercise; here one row of planned_steps
+//  - weights and the numbers of athlete_info are whole tenths or hundredths
+// Files this program wrote before layout 3 (no mark) mix both: the rows
+// saved here (user "local") are as stored, those once imported as they came.
+QList<Incoming> convert(const QList<Row> &rows, bool marked, Result &r)
+{
+    QList<Incoming> list;
+    QSet<QString> athletes = idsOf("athletes"), mazs = idsOf("macrocycles");
     for (const Row &row : rows) {
         const TableSpec *spec = Tables::findFile(row.table);
         if (!spec) {
@@ -288,12 +325,117 @@ Result importText(const QString &text, bool ignoreTimestamps)
                                 .arg(spec->fileColumns.size()));
             continue;
         }
-        // The row by the files' column names
-        QVariantMap v;
+        Incoming in{spec, {}};
         for (int i = 0; i < spec->fileColumns.size(); ++i)
-            v.insert(spec->fileColumns[i], row.values[i]);
-        if (v.contains(QStringLiteral("art")) && !v.value(QStringLiteral("art")).isValid())
-            v.insert(QStringLiteral("art"), 0);
+            in.v.insert(spec->fileColumns[i], row.values[i]);
+        if (in.v.contains(QStringLiteral("art")) && !in.v.value(QStringLiteral("art")).isValid())
+            in.v.insert(QStringLiteral("art"), 0);
+        const QVariant user = in.v.value(QStringLiteral("user"));
+        in.scaled = marked || !(user.toString() == QLatin1String("local") || (!user.isValid() && isDeleted(in.v)));
+        if (spec->name == QLatin1String("athletes"))
+            athletes.insert(in.v.value(QStringLiteral("spid")).toString());
+        else if (spec->name == QLatin1String("macrocycles"))
+            mazs.insert(in.v.value(QStringLiteral("id")).toString());
+        list.append(in);
+    }
+
+    struct Plan
+    {
+        QVariantMap v;
+        QMap<QPair<int, int>, QString> steps; // by tag and te: the weeks' and the weights' order
+        QDateTime stamp;
+    };
+    QMap<QStringList, Plan> plans;
+    QSet<QStringList> totals, complexes; // owner, week
+    QList<Incoming> result;
+    for (Incoming &in : list) {
+        const QString &name = in.spec->name;
+        const bool planned = name == QLatin1String("session_entries")
+                             && in.v.value(QStringLiteral("spi")).toString() == QLatin1String("S");
+        if (in.scaled && (planned || name == QLatin1String("weeks") || name == QLatin1String("week_targets"))) {
+            const QString id = in.v.value(QStringLiteral("spid")).toString();
+            if (mazs.contains(id) && !athletes.contains(id))
+                in.v.insert(QStringLiteral("spid"), QString(QLatin1Char('#') + id));
+        }
+        const QStringList week{in.v.value(QStringLiteral("spid")).toString(), in.v.value(QStringLiteral("wodate")).toString()};
+        if (planned) {
+            // pos is the exercise too; a deletion may have no ueb
+            QVariant exercise = in.v.value(QStringLiteral("ueb"));
+            if (!exercise.isValid())
+                exercise = in.v.value(QStringLiteral("pos"));
+            Plan &p = plans[week + QStringList{exercise.toString()}];
+            const QDateTime stamp = Database::stampTime(in.v.value(QStringLiteral("korrektur")).toString());
+            if (p.v.isEmpty() || !p.stamp.isValid() || stamp > p.stamp) {
+                p.stamp = stamp;
+                p.v = {{QStringLiteral("spid"), week[0]}, {QStringLiteral("wodate"), week[1]},
+                       {QStringLiteral("ueb"), exercise}, {QStringLiteral("korrektur"), in.v.value(QStringLiteral("korrektur"))},
+                       {QStringLiteral("user"), in.v.value(QStringLiteral("user"))}};
+            }
+            if (!isDeleted(in.v))
+                p.steps.insert({in.v.value(QStringLiteral("tag")).toInt(), in.v.value(QStringLiteral("te")).toInt()},
+                               in.v.value(QStringLiteral("lststbem")).toString());
+            continue;
+        }
+        if (name == QLatin1String("week_targets") && in.scaled) {
+            const int ueb = in.v.value(QStringLiteral("ueb")).toInt();
+            if (ueb >= 101 && ueb <= 107) {
+                in.v.insert(QStringLiteral("ueb"), 100 - ueb);
+                if (!isDeleted(in.v))
+                    complexes.insert(week);
+            } else if (ueb > 100) {
+                if (!isDeleted(in.v) && in.v.value(QStringLiteral("wh")).toInt() > 0)
+                    totals.insert(week);
+                continue;
+            }
+        }
+        if (name == QLatin1String("athlete_info") && in.scaled && in.v.value(QStringLiteral("info_zahl")).isValid()) {
+            const int decimals = Tables::infoDecimals(in.v.value(QStringLiteral("art")).toString());
+            if (decimals > 0)
+                in.v.insert(QStringLiteral("info_zahl"),
+                            in.v.value(QStringLiteral("info_zahl")).toDouble() / std::pow(10.0, decimals));
+        }
+        // Steps this program once wrote with three digits of reps
+        if (!in.scaled && (name == QLatin1String("planned_steps")
+                           || (name == QLatin1String("session_entries") && in.v.value(QStringLiteral("art")).toInt() == 0))) {
+            const QVariant steps = in.v.value(QStringLiteral("lststbem"));
+            if (steps.isValid())
+                in.v.insert(QStringLiteral("lststbem"), Steps::fromWholeKilos(steps.toString()));
+        }
+        result.append(in);
+    }
+    for (Plan &p : plans) {
+        // The old program also keeps a row per weight without reps
+        QList<Step> steps;
+        for (const QString &text : std::as_const(p.steps)) {
+            for (const Step &s : Steps::parse(text)) {
+                if (s.reps > 0 && s.sets > 0)
+                    steps.append(s);
+            }
+        }
+        p.v.insert(QStringLiteral("del"), steps.isEmpty() ? QStringLiteral("Y") : QStringLiteral("N"));
+        p.v.insert(QStringLiteral("lststbem"), Steps::format(steps));
+        result.append({Tables::find(QStringLiteral("planned_steps")), p.v});
+    }
+    totals.subtract(complexes);
+    if (!totals.isEmpty())
+        r.notes.append(QStringLiteral("%1 Wochen haben nur die Summe K1-5 oder K1-7 ohne Werte je K1 bis K7; "
+                                      "diese Summen wurden nicht übernommen.").arg(totals.size()));
+    return result;
+}
+
+} // namespace
+
+Result importText(const QString &text, bool ignoreTimestamps)
+{
+    Result r;
+    const QList<Row> parsed = parse(text, &r.ignoredStatements, &r.errors);
+
+    QSqlDatabase d = QSqlDatabase::database();
+    d.transaction();
+    const QList<Incoming> rows = convert(parsed, text.contains(Tables::fileMark()), r);
+    for (const Incoming &row : rows) {
+        const TableSpec *spec = row.spec;
+        QVariantMap v = row.v;
 
         TableCount &count = r.tables[spec->name];
         QStringList where;
@@ -322,7 +464,7 @@ Result importText(const QString &text, bool ignoreTimestamps)
             continue;
         }
 
-        if (v.value(QStringLiteral("del")).toString() == QLatin1String("Y")) {
+        if (isDeleted(v)) {
             if (exists) {
                 if (Database::deleteRows(spec->name, whereSql, key, incoming))
                     ++count.removed;
@@ -344,7 +486,7 @@ Result importText(const QString &text, bool ignoreTimestamps)
         for (const QString &c : spec->fileColumns) {
             const QString column = spec->column(c);
             if (!column.isEmpty())
-                ins.addBindValue(spec->toStored(column, v.value(c)));
+                ins.addBindValue(spec->toStored(column, v.value(c), row.scaled));
         }
         if (execQuery(ins, &r.errors)) {
             if (exists)

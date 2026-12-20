@@ -102,7 +102,7 @@ TestCase {
         compare(warning(0, 2), "")
         edit(0, 2, "98")
         compare(warning(0, 2), "Über dem TMK 2018 für Jugend (AK 16–17): BW bis 97 % des Wettkampfziels,"
-                               + " 97 kg bei 100 kg Ziel.")
+                               + " 97,5 kg bei 100 kg Ziel.")
         // Their competition week: the target and more
         compare(warning(12, 2), "")
         // Born in 2014 the athlete is a Junior (AK 18): Lastheben is

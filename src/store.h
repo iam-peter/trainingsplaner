@@ -124,13 +124,16 @@ public:
     // The DGJ's norms of January 2020, for going back to them
     Q_INVOKABLE QVariantList defaultDmNorms() const;
     // Next weight up or down by weightStep, rounded to whole kg (100, 102, 105, 107 ...)
-    Q_INVOKABLE int stepWeight(int kg, int direction) const;
+    Q_INVOKABLE double stepWeight(double kg, int direction) const;
     // How much this athlete usually adds from one weight step to the next
     // in this exercise, from the half year up to the week (Plan and Ist);
     // without such steps the athlete's usual jump in any exercise, else 5
     Q_INVOKABLE double usualJump(const QString &athleteId, const QString &monday, int exercise) const;
+    // A weight as text ("62,5") and back, 0 for what is none
+    Q_INVOKABLE QString kgText(double kg) const { return Steps::kgText(kg); }
+    Q_INVOKABLE double kgValue(const QString &text) const { return Steps::kgValue(text); }
     // The weight after kg with that jump (Steps::proposedWeight)
-    Q_INVOKABLE int proposedWeight(int kg, double jump) const { return Steps::proposedWeight(kg, jump); }
+    Q_INVOKABLE double proposedWeight(double kg, double jump) const { return Steps::proposedWeight(kg, jump); }
     QString clipboardLabel() const;
     QString sessionClipboardLabel() const { return m_sessionClipLabel; }
     QString undoLabel() const;

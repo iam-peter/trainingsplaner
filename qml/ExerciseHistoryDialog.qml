@@ -111,7 +111,7 @@ AppDialog {
                             anchors.leftMargin: 8
                             Label { text: modelData.week; Layout.preferredWidth: 70 }
                             Label { text: modelData.day + ", " + modelData.date; Layout.preferredWidth: 190 }
-                            Label { text: modelData.bw + "  " + modelData.repsSets; Layout.preferredWidth: 60 }
+                            Label { text: modelData.bwText + "  " + modelData.repsSets; Layout.preferredWidth: 60 }
                             Label { text: modelData.mhg; Layout.preferredWidth: 50 }
                             Label { text: modelData.wh; Layout.preferredWidth: 50 }
                             Label { text: modelData.steps; Layout.fillWidth: true; font.family: "JetBrains Mono"; elide: Text.ElideRight }

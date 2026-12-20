@@ -185,10 +185,10 @@ bool Plan::saveMazAthlete(const QVariantMap &v)
     a.mazId = v.value(QStringLiteral("mazId")).toString();
     a.athleteId = v.value(QStringLiteral("athleteId")).toString();
     a.weightClass = v.value(QStringLiteral("weightClass")).toInt();
-    a.targetSnatch = v.value(QStringLiteral("targetSnatch")).toInt();
-    a.targetCleanJerk = v.value(QStringLiteral("targetCleanJerk")).toInt();
-    a.compSnatch = v.value(QStringLiteral("compSnatch")).toInt();
-    a.compCleanJerk = v.value(QStringLiteral("compCleanJerk")).toInt();
+    a.targetSnatch = Steps::roundKg(v.value(QStringLiteral("targetSnatch")).toDouble());
+    a.targetCleanJerk = Steps::roundKg(v.value(QStringLiteral("targetCleanJerk")).toDouble());
+    a.compSnatch = Steps::roundKg(v.value(QStringLiteral("compSnatch")).toDouble());
+    a.compCleanJerk = Steps::roundKg(v.value(QStringLiteral("compCleanJerk")).toDouble());
     a.note = v.value(QStringLiteral("note")).toString();
     if (a.mazId.isEmpty() || a.athleteId.isEmpty())
         return false;
@@ -290,7 +290,7 @@ QVariantMap Plan::loadCourse(const QString &athleteId, const QString &mazId, con
     const QDate to = from.addDays(7 * (n - 1));
 
     // What the weights are measured against
-    int ref = 0;
+    double ref = 0;
     QString unit = QStringLiteral("kg");
     if (inMaz && (reference == QLatin1String("ziel") || reference == QLatin1String("wk"))) {
         if (reference == QLatin1String("ziel")) {
@@ -302,7 +302,7 @@ QVariantMap Plan::loadCourse(const QString &athleteId, const QString &mazId, con
         if (ref > 0)
             unit = QStringLiteral("%");
     }
-    auto weight = [&](int kg) -> QVariant {
+    auto weight = [&](double kg) -> QVariant {
         if (kg <= 0)
             return QVariant();
         return ref > 0 ? QVariant(qRound(kg * 100.0 / ref)) : QVariant(kg);
@@ -369,7 +369,7 @@ QVariantMap Plan::loadCourse(const QString &athleteId, const QString &mazId, con
                                QStringLiteral("BW Ziel"), QStringLiteral("BW Ist"), QStringLiteral("BW Plan"),
                                QStringLiteral("MHG Ziel"), QStringLiteral("MHG Ist"), QStringLiteral("MHG Plan"),
                                QStringLiteral("WH K1-7 Ziel"), QStringLiteral("WH K1-7 Ist"), QStringLiteral("WH K1-7 Plan")}));
-    auto text = [](const QVariant &v) { return v.isValid() ? v.toString() : QString(); };
+    auto text = [](const QVariant &v) { return v.isValid() ? Steps::kgText(v.toDouble()) : QString(); };
     for (int i = 0; i < n; ++i) {
         const QDate m = from.addDays(7 * i);
         if (m == todayMonday)
@@ -411,8 +411,8 @@ QVariantMap Plan::loadCourse(const QString &athleteId, const QString &mazId, con
                                    text(zWh.last()), text(iWh.last()), text(pWh.last())}));
     }
     doc.note(QStringLiteral("Gewichte in %1").arg(ref > 0 ? (reference == QLatin1String("ziel")
-                                                               ? QStringLiteral("% des MAZ-Ziels (%1 kg)").arg(ref)
-                                                               : QStringLiteral("% des MAZ-Wettkampfs (%1 kg)").arg(ref))
+                                                               ? QStringLiteral("% des MAZ-Ziels (%1 kg)").arg(Steps::kgText(ref))
+                                                               : QStringLiteral("% des MAZ-Wettkampfs (%1 kg)").arg(Steps::kgText(ref)))
                                                          : QStringLiteral("kg")));
     const QString normText = normTexts.isEmpty()
                                  ? QString()
@@ -444,8 +444,8 @@ QVariantMap Plan::intensityBand(int exercise) const
                                          .arg(b.name).arg(b.low).arg(b.high)}};
 }
 
-QVariantMap Plan::targetCheck(const QString &mazId, const QString &athleteId, int targetSnatch,
-                              int targetCleanJerk) const
+QVariantMap Plan::targetCheck(const QString &mazId, const QString &athleteId, double targetSnatch,
+                              double targetCleanJerk) const
 {
     QVariantMap result{{QStringLiteral("has"), false}};
     const Maz m = Planning::maz(mazId);
@@ -476,7 +476,7 @@ QVariantMap Plan::targetCheck(const QString &mazId, const QString &athleteId, in
     const double tolerance = qMax(qMax(2 * f.se, 0.03 * expected), 3.0);
     const int total = qRound(expected);
     // Split as the athlete's latest yearly best was
-    const double share = latest ? double(latest->snatch) / latest->total : 0.44;
+    const double share = latest ? latest->snatch / latest->total : 0.44;
     const int snatch = qRound(total * share);
     result = {{QStringLiteral("has"), true},
               {QStringLiteral("expected"), qRound(expected * 10) / 10.0},
@@ -491,18 +491,18 @@ QVariantMap Plan::targetCheck(const QString &mazId, const QString &athleteId, in
                                                   .arg(curve).arg(snatch).arg(total - snatch));
         return result;
     }
-    const int target = targetSnatch + targetCleanJerk;
+    const double target = targetSnatch + targetCleanJerk;
     const double diff = target - expected;
     QString verdict, text;
     if (diff > tolerance) {
         verdict = QStringLiteral("high");
-        text = QStringLiteral("Zweikampf-Ziel %1 kg liegt %2 kg über der %3.").arg(target).arg(qRound(diff)).arg(curve);
+        text = QStringLiteral("Zweikampf-Ziel %1 kg liegt %2 kg über der %3.").arg(Steps::kgText(target)).arg(qRound(diff)).arg(curve);
     } else if (diff < -tolerance) {
         verdict = QStringLiteral("low");
-        text = QStringLiteral("Zweikampf-Ziel %1 kg liegt %2 kg unter der %3.").arg(target).arg(qRound(-diff)).arg(curve);
+        text = QStringLiteral("Zweikampf-Ziel %1 kg liegt %2 kg unter der %3.").arg(Steps::kgText(target)).arg(qRound(-diff)).arg(curve);
     } else {
         verdict = QStringLiteral("ok");
-        text = QStringLiteral("Zweikampf-Ziel %1 kg passt zur %2.").arg(target).arg(curve);
+        text = QStringLiteral("Zweikampf-Ziel %1 kg passt zur %2.").arg(Steps::kgText(target)).arg(curve);
     }
     result.insert(QStringLiteral("verdict"), verdict);
     result.insert(QStringLiteral("text"), text);
@@ -525,7 +525,8 @@ QVariantList Plan::plannedSteps(const QString &owner, int exercise, const QStrin
                                 {QStringLiteral("text"), Planning::stepsText(s)},
                                 {QStringLiteral("wh"), st.wh},
                                 {QStringLiteral("mhg"), st.mhg},
-                                {QStringLiteral("bw"), st.bw}});
+                                {QStringLiteral("bw"), st.bw},
+                                {QStringLiteral("bwText"), Steps::kgText(st.bw)}});
     }
     return list;
 }
@@ -574,6 +575,8 @@ QVariantMap Plan::itpForWeek(const QString &athleteId, const QString &monday, in
             {QStringLiteral("wh"), t.wh},
             {QStringLiteral("mhg"), t.mhg},
             {QStringLiteral("bw"), t.bw},
+            {QStringLiteral("mhgText"), Steps::kgText(t.mhg)},
+            {QStringLiteral("bwText"), Steps::kgText(t.bw)},
             {QStringLiteral("repsSets"), t.bwReps > 0 ? QStringLiteral("%1/%2").arg(t.bwReps).arg(t.bwSets) : QString()},
             {QStringLiteral("steps"), Planning::stepsText(steps)}};
 }

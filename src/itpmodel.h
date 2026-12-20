@@ -84,7 +84,7 @@ private:
     void layColumns();
     Kind kindOf(int column) const;
     int exerciseOf(int column) const;
-    int value(int row, int column) const;
+    double value(int row, int column) const;
     int complexSum(const QDate &monday, int last) const;
     // What the TMK 2018 says against a cell, "" when nothing
     QString warning(int row, int column) const;

@@ -360,7 +360,7 @@ Item {
                 const c = chart.course
                 if (i < 0 || !c.labels)
                     return ""
-                const v = x => x === undefined || x === null ? "–" : x
+                const v = x => x === undefined || x === null ? "–" : Store.kgText(x)
                 const u = c.unit === "%" ? " %" : ""
                 return "KW " + c.labels[i] + (c.countdown && c.countdown[i] ? " · Tr.-Wo. " + c.countdown[i] : "")
                        + (c.position && c.position[i] ? " · " + c.position[i] : "")

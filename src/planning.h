@@ -38,10 +38,10 @@ struct MazAthlete
     QString mazId;
     QString athleteId;
     int weightClass = 0;
-    int targetSnatch = 0;
-    int targetCleanJerk = 0;
-    int compSnatch = 0;    // result at the MAZ's main competition
-    int compCleanJerk = 0;
+    double targetSnatch = 0;
+    double targetCleanJerk = 0;
+    double compSnatch = 0;    // result at the MAZ's main competition
+    double compCleanJerk = 0;
     bool selected = true; // auswahl; kept from imported data, not shown yet
     QString note;
 };
@@ -51,8 +51,8 @@ struct WeekTarget
     QDate monday;
     int exercise = 0; // > 0 exercise, -1..-7 group K1..K7
     int wh = 0;
-    int mhg = 0;
-    int bw = 0;
+    double mhg = 0;
+    double bw = 0;
     int bwReps = 0;
     int bwSets = 0;
 
@@ -123,11 +123,11 @@ QDate mainCompetitionWeek(const Maz &m, const QString &owner);
 int trainingWeek(const Maz &m, const QDate &mainWeek, const QDate &monday);
 
 // Rounds kg to the weight step as whole kg (2.5: 100, 102, 105, 107 ...)
-int roundToStep(double kg, double step);
+double roundToStep(double kg, double step);
 // The weight step of the settings: 2.5 kg, or 1 kg
 double weightStep();
 // The target performance an exercise's percentages refer to
-int targetFor(const MazAthlete &a, int exercise);
+double targetFor(const MazAthlete &a, int exercise);
 // A week target of the RO in the athlete's kg: MHG and BW as percent of
 // the athlete's target, rounded to the weight step; WH, reps and sets as
 // they are

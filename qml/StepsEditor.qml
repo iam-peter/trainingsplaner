@@ -46,23 +46,26 @@ RowLayout {
 
     // The steps as notation, without proposed weights
     function notation() {
-        return value().map(s => s.kg + "/" + Math.max(1, s.reps) + "/" + Math.max(1, s.sets)
+        return value().map(s => Store.kgText(s.kg) + "/" + Math.max(1, s.reps) + "/" + Math.max(1, s.sets)
                            + (actual && s.failed > 0 ? "/" + s.failed : "")).join(" ")
     }
 
     // [{kg, reps, sets, failed}], or null when a part is no step. An
     // empty text is no step at all.
     function parseNotation(text) {
-        const parts = text.split(/[\s;,]+/).filter(x => x !== "")
+        // A comma between the steps separates them; one in a weight
+        // ("62,5/3/2") is its decimal comma. As Planning::parseStepsText.
+        const parts = text.replace(/(^|[\s;,])(\d+),(\d)(?=$|[\s;,\/])/g, "$1$2.$3").split(/[\s;,]+/).filter(x => x !== "")
         const list = []
         for (const part of parts) {
             // A step still being typed ("74/1/") is not wrong yet
             const n = part.replace(/\/+$/, "").split("/")
-            if (n.length > (actual ? 4 : 3) || n.some(x => !/^\d+$/.test(x)))
+            if (n.length > (actual ? 4 : 3) || !/^\d+(\.\d?)?$/.test(n[0])
+                || n.slice(1).some(x => !/^\d+$/.test(x)))
                 return null
-            const step = { kg: parseInt(n[0]), reps: n.length > 1 ? parseInt(n[1]) : 1,
+            const step = { kg: Store.kgValue(n[0]), reps: n.length > 1 ? parseInt(n[1]) : 1,
                            sets: n.length > 2 ? parseInt(n[2]) : 1, failed: n.length > 3 ? parseInt(n[3]) : 0 }
-            if (step.kg <= 0 || step.kg > 999 || step.reps <= 0 || step.reps > 999
+            if (step.kg <= 0 || step.kg > 999 || step.reps <= 0 || step.reps > 99
                 || step.sets <= 0 || step.sets > 99 || step.failed > 9)
                 return null
             list.push(step)
@@ -75,7 +78,7 @@ RowLayout {
     function startNotation(index, kgText, typedText) {
         const isStep = (s, i) => s && s.kg > 0 && proposed.indexOf(i) < 0
         const before = steps.filter((s, i) => i < index && isStep(s, i))
-        let text = before.map(s => s.kg + "/" + Math.max(1, s.reps) + "/" + Math.max(1, s.sets)
+        let text = before.map(s => Store.kgText(s.kg) + "/" + Math.max(1, s.reps) + "/" + Math.max(1, s.sets)
                                    + (actual && s.failed > 0 ? "/" + s.failed : "")).join(" ")
         if (steps.some((s, i) => i > index && isStep(s, i)))
             text = notation()   // in the middle: the whole line
@@ -175,7 +178,7 @@ RowLayout {
 
     function stepValue(index, key) {
         const s = steps[index]
-        return s && s[key] > 0 ? String(s[key]) : ""
+        return s && s[key] > 0 ? (key === "kg" ? Store.kgText(s.kg) : String(s[key])) : ""
     }
 
     ListModel { id: stepModel }
@@ -254,11 +257,11 @@ RowLayout {
                                      && !(stepSuggestions.item && stepSuggestions.item.visible)
                     ToolTip.text: "„/“ nach dem Gewicht tippt die ganze Zeile, z. B. 70/3/2 80/2/2"
                     ToolTip.delay: 600
-                    validator: IntValidator { bottom: 0; top: 999 }
+                    validator: KgValidator {}
                     text: root.stepValue(stepItem.index, "kg")
                     onTextEdited: {
                         root.typed(stepItem.index)
-                        root.setStep(stepItem.index, "kg", parseInt(text) || 0)
+                        root.setStep(stepItem.index, "kg", Store.kgValue(text))
                         root.propose(stepItem.index)
                     }
                     // Arrow keys: next weight by the step from the settings,
@@ -300,8 +303,8 @@ RowLayout {
                         }
                     }
                     function stepBy(direction) {
-                        const kg = Store.stepWeight(parseInt(text) || 0, direction)
-                        text = kg > 0 ? String(kg) : ""
+                        const kg = Store.stepWeight(Store.kgValue(text), direction)
+                        text = kg > 0 ? Store.kgText(kg) : ""
                         root.typed(stepItem.index)
                         root.setStep(stepItem.index, "kg", kg)
                         root.propose(stepItem.index)
@@ -315,7 +318,7 @@ RowLayout {
                         implicitWidth: 28
                         implicitHeight: 26
                         horizontalAlignment: TextInput.AlignHCenter
-                        validator: IntValidator { bottom: 0; top: 999 }
+                        validator: IntValidator { bottom: 0; top: 99 }
                         text: root.stepValue(stepItem.index, "reps")
                         // Reps for a proposed weight take it as it is
                         onTextEdited: {
@@ -323,8 +326,8 @@ RowLayout {
                                 root.typed(stepItem.index)
                             root.setStep(stepItem.index, "reps", parseInt(text) || 0)
                         }
-                        Keys.onUpPressed: root.bump(repsField, stepItem.index, "reps", 1, 999)
-                        Keys.onDownPressed: root.bump(repsField, stepItem.index, "reps", -1, 999)
+                        Keys.onUpPressed: root.bump(repsField, stepItem.index, "reps", 1, 99)
+                        Keys.onDownPressed: root.bump(repsField, stepItem.index, "reps", -1, 99)
                         ToolTip.visible: activeFocus
                         ToolTip.text: "SG: Wiederholungen pro Satz (↑ / ↓)"
                     }
