@@ -150,5 +150,42 @@ Item {
             compare(dialog.valid, true)
             compare(dialog.exercise, 19)
         }
+
+        // A line moved to another day keeps its note, also when the panel
+        // saves again afterwards
+        function test_movedLineKeepsNote() {
+            const week = "2031-06-02"
+            const steps = kg => [{ kg: kg, reps: 3, sets: 2 }]
+            Store.saveSession(athlete, week, "P", { day: 1, number: 1, note: "", entries: [
+                { kind: 0, exercise: 1, steps: steps(50), note: "erste" }, { kind: 0, exercise: 3, steps: steps(40) },
+                { kind: 0, exercise: 1, steps: steps(60), note: "zweite" } ] })
+            Store.saveSession(athlete, week, "P", { day: 2, number: 1, note: "", entries: [
+                { kind: 0, exercise: 1, steps: steps(70), note: "dritte" } ] })
+            const lines = day => Store.session(athlete, week, "P", day, 1).entries
+                                      .map(e => e.exercise + ":" + e.steps[0].kg + ":" + e.note)
+            verify(dialog.edit(athlete, week, "P", 1))
+            waitForRendering(dialog)
+            row(0).day = 2
+            dialog.markChanged()
+            verify(dialog.save())
+            compare(lines(1), ["3:40:", "1:60:zweite"])
+            compare(lines(2), ["1:70:dritte", "1:50:erste"])
+            // Saved again: with other weights, the next one moved
+            row(0).setSteps(steps(52.5))
+            row(1).day = 3
+            dialog.markChanged()
+            verify(dialog.save())
+            compare(lines(1), ["3:40:"])
+            compare(lines(2), ["1:70:dritte", "1:52.5:erste"])
+            compare(lines(3), ["1:60:zweite"])
+            // And back
+            row(0).day = 1
+            dialog.markChanged()
+            verify(dialog.close())
+            compare(lines(1), ["3:40:", "1:52.5:erste"])
+            compare(lines(2), ["1:70:dritte"])
+            for (const day of [1, 2, 3])
+                Store.removeSession(athlete, week, "P", day, 1)
+        }
     }
 }

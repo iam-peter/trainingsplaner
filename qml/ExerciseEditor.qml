@@ -153,6 +153,31 @@ FocusScope {
         recalcTimer.restart()
     }
 
+    // After a save every row names the line it is now: a moved one would
+    // otherwise count as new with the next save, which drops its note.
+    // As stored (ExerciseWeek::apply): in each session the lines that
+    // stayed, in their order, then the moved and new ones.
+    function followRows() {
+        const lines = {}
+        for (const r of Store.exerciseWeek(athleteId, monday, variant, exercise).rows) {
+            const key = r.day + "/" + r.number
+            lines[key] = (lines[key] || []).concat([r])
+        }
+        const items = []
+        for (let i = 0; i < rowRepeater.count; ++i)
+            items.push(rowRepeater.itemAt(i))
+        const stayed = item => item.source.origIndex >= 0 && item.source.origDay === item.day
+                               && item.source.origNumber === item.number
+        const ordered = items.filter(stayed).sort((a, b) => a.source.origIndex - b.source.origIndex)
+                             .concat(items.filter(item => !stayed(item)))
+        for (const item of ordered) {
+            const line = (lines[item.day + "/" + item.number] || []).shift()
+            if (line)
+                item.source = Object.assign({}, item.source, { origDay: line.origDay, origNumber: line.origNumber,
+                                                               origIndex: line.origIndex })
+        }
+    }
+
     // False, with the reason in error, when it cannot be stored
     function save() {
         if (!opened)
@@ -175,6 +200,7 @@ FocusScope {
                 saveFailed = true
                 return false
             }
+            followRows()
         }
         error = ""
         dirty = false
