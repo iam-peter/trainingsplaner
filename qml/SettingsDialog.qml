@@ -55,6 +55,13 @@ AppDialog {
             timeRepeater.itemAt(i).fromField.text = times[i].from
             timeRepeater.itemAt(i).toField.text = times[i].to
         }
+        // Read now: the athletes' Kader change while the program runs. One
+        // nobody is in any more stays listed while it is the filter, else
+        // OK would take the filter away
+        const kader = Store.attributeValues("Kader")
+        if (Store.filterKader !== "" && !kader.includes(Store.filterKader))
+            kader.push(Store.filterKader)
+        kaderFilter.model = ["alle Kader"].concat(kader)
         kaderFilter.currentIndex = Math.max(0, kaderFilter.find(Store.filterKader))
         sexAll.checked = Store.filterSex < 0
         sexMen.checked = Store.filterSex === 0
@@ -425,8 +432,8 @@ AppDialog {
                         spacing: 8
                         ComboBox {
                             id: kaderFilter
+                            objectName: "kaderFilter"
                             implicitWidth: 160
-                            model: ["alle Kader"].concat(Store.attributeValues("Kader"))
                         }
                         RadioButton { id: sexAll; text: "alle" }
                         RadioButton { id: sexMen; text: "Männer" }

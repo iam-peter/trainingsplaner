@@ -90,5 +90,40 @@ Item {
             compare(Store.printOptions.paper, "A4")
             Store.printOptions = { paper: "A4", landscape: false }
         }
+
+        // The Kader to choose from are today's, and OK keeps the filter,
+        // also when nobody is in it any more
+        function test_kaderFilter() {
+            const ok = () => {
+                settings.accept()
+                tryCompare(settings, "visible", false)
+            }
+            const open = () => {
+                settings.open()
+                tryCompare(settings, "opened", true)
+                return findChild(settings.contentItem, "kaderFilter")
+            }
+            open()
+            ok()
+            const id = Store.saveAthlete({ lastName: "Neu", firstName: "Nele", sex: 1 })
+            verify(Store.setAthleteAttributes(id, { Kader: "ZK9" }))
+            const box = open()
+            verify(box.find("ZK9") > 0)
+            box.currentIndex = box.find("ZK9")
+            ok()
+            compare(Store.filterKader, "ZK9")
+            open()
+            ok()
+            compare(Store.filterKader, "ZK9")
+            Store.removeAthlete(id)
+            open()
+            compare(box.currentText, "ZK9")
+            ok()
+            compare(Store.filterKader, "ZK9")
+            open()
+            box.currentIndex = 0
+            ok()
+            compare(Store.filterKader, "")
+        }
     }
 }
