@@ -13,6 +13,9 @@ ApplicationWindow {
     property string startWeek
     property string startPage
     property string startSession
+    // The last project could not be opened at start, and why
+    property string missingProject
+    property string missingReason
 
     // The pages in the order of the tabs
     readonly property int athletesTab: 0
@@ -328,6 +331,50 @@ ApplicationWindow {
                 Layout.preferredWidth: 480
                 wrapMode: Text.Wrap
             }
+        }
+    }
+
+    // At start, when another project opened than the last one: nobody should
+    // enter data there by mistake. The program does not decide alone which
+    // one it starts with from now on.
+    AppDialog {
+        id: missingDialog
+        objectName: "missingProjectDialog"
+        title: "Projekt nicht gefunden"
+        standardButtons: Dialog.Yes | Dialog.No
+        Component.onCompleted: {
+            standardButton(Dialog.Yes).text = "Erneut versuchen"
+            standardButton(Dialog.No).text = "Hier weiterarbeiten"
+        }
+        ColumnLayout {
+            Label {
+                Layout.preferredWidth: 480
+                wrapMode: Text.Wrap
+                textFormat: Text.PlainText
+                text: "Das zuletzt geöffnete Projekt lässt sich nicht öffnen:\n" + window.missingProject + "\n\n"
+                      + window.missingReason + "\n\nLiegt es auf einem USB-Stick oder Netzlaufwerk, schließen Sie es an "
+                      + "und wählen Sie „Erneut versuchen“.\n\nGeöffnet ist jetzt das Projekt „" + Store.projectName
+                      + "“. Mit „Hier weiterarbeiten“ startet das Programm künftig damit."
+            }
+        }
+        onAccepted: {
+            window.missingReason = Store.openProject(window.missingProject)
+            if (window.missingReason === "")
+                window.chooseDefaultAthlete()
+            else
+                again = true
+        }
+        // Still missing: ask again, once this one has faded out
+        property bool again: false
+        onClosed: {
+            if (again)
+                Qt.callLater(open)
+            again = false
+        }
+        onRejected: {
+            Store.keepProject()
+            if (Store.firstStart)
+                welcomeDialog.open()
         }
     }
 
@@ -651,7 +698,9 @@ ApplicationWindow {
         if (startPage === "einstellungen")
             Qt.callLater(settingsDialog.open)
         weekPage.start(startAthlete, startWeek, startPage === "" || startPage === "plan" ? startSession : "")
-        if (Store.firstStart && startPage === "")
+        if (missingProject !== "")
+            Qt.callLater(missingDialog.open)
+        else if (Store.firstStart && startPage === "")
             Qt.callLater(welcomeDialog.open)
     }
 }

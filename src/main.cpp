@@ -120,33 +120,30 @@ int main(int argc, char *argv[])
     QQuickStyle::setStyle(QStringLiteral("TrainingsplanerStyle"));
     QQuickStyle::setFallbackStyle(QStringLiteral("Basic"));
 
-    // --db only for this start; else the project open last time, which the
-    // usual file replaces when it can no longer be opened
-    QString dbPath = parser.value(dbOption);
-    QString error;
-    bool opened = false;
-    if (dbPath.isEmpty()) {
-        dbPath = Store::startProject();
-        opened = Database::open(dbPath, &error);
-        const QString usual = QDir(QStandardPaths::writableLocation(QStandardPaths::AppDataLocation))
-                                  .filePath(QStringLiteral("trainingsplaner.sqlite"));
-        if (!opened && dbPath != usual) {
-            dbPath = usual;
-            opened = Database::open(dbPath, &error);
-        }
-        if (opened)
-            Store::rememberProject(dbPath);
+    // --db only for this start; else the project open last time. When that
+    // is missing, the usual file opens and the window says so.
+    Store::Start start;
+    if (parser.value(dbOption).isEmpty()) {
+        start = Store::openStartProject(QDir(QStandardPaths::writableLocation(QStandardPaths::AppDataLocation))
+                                            .filePath(QStringLiteral("trainingsplaner.sqlite")));
     } else {
-        opened = Database::open(dbPath, &error);
+        start.path = parser.value(dbOption);
+        start.ok = Database::open(start.path, &start.error);
     }
-    if (!opened) {
+    if (!start.ok) {
         QMessageBox::critical(nullptr, QApplication::applicationDisplayName(),
                               QStringLiteral("Die Datenbank kann nicht geöffnet werden:\n%1\n\n%2")
-                                  .arg(QDir::toNativeSeparators(dbPath), error));
+                                  .arg(QDir::toNativeSeparators(start.path), start.error));
         return 1;
     }
 
     if (parser.isSet(importOption)) {
+        // No one to ask here, and the data belongs in the missing project
+        if (!start.missing.isEmpty()) {
+            fprintf(stderr, "%s\n", qPrintable(QStringLiteral("Nichts importiert, das zuletzt geöffnete Projekt fehlt: %1 (%2)")
+                                                   .arg(QDir::toNativeSeparators(start.missing), start.reason)));
+            return 1;
+        }
         const BakImport::Result r = BakImport::importFile(parser.value(importOption));
         fprintf(stdout, "%s\n", qPrintable(r.summary()));
         return r.ok && r.errors.isEmpty() ? 0 : 2;
@@ -162,6 +159,10 @@ int main(int argc, char *argv[])
         initial.insert(QStringLiteral("startPage"), parser.value(pageOption));
     if (parser.isSet(sessionOption))
         initial.insert(QStringLiteral("startSession"), parser.value(sessionOption));
+    if (!start.missing.isEmpty()) {
+        initial.insert(QStringLiteral("missingProject"), QDir::toNativeSeparators(start.missing));
+        initial.insert(QStringLiteral("missingReason"), start.reason);
+    }
     engine.setInitialProperties(initial);
 
     QObject::connect(&engine, &QQmlApplicationEngine::objectCreationFailed, &app,

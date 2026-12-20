@@ -105,6 +105,54 @@ Item {
             verify(!Store.athletes.some(a => a.id === id))
         }
 
+        // The last project on a stick that is not plugged in: the usual one
+        // opens, the window says so, and the last one is not forgotten
+        function test_missingAtStart() {
+            const stick = folder + "/stick.trainingsplaner", away = folder + "/weg", usual = folder + "/ueblich.sqlite"
+            compare(Store.newProject(stick), "")
+            const id = Store.saveAthlete({ lastName: "Stick", firstName: "Stina", sex: 1 })
+            compare(Store.openProject(original), "")
+            // There: it opens, without a word
+            let s = testDatabase.start(stick, usual)
+            verify(s.ok)
+            compare([s.path, s.missing, s.last], [stick, "", stick])
+            // Not a database: the same as missing
+            s = testDatabase.start(folder, usual)
+            compare([s.ok, s.path, s.missing, s.last], [true, usual, folder, folder])
+            // None yet: the usual one is the last from then on
+            s = testDatabase.start("", usual)
+            compare([s.ok, s.path, s.missing, s.last], [true, usual, "", usual])
+
+            verify(testDatabase.rename(stick, away))
+            s = testDatabase.start(stick, usual)
+            compare([s.ok, s.path, s.missing, s.last], [true, usual, stick, stick])
+            verify(s.reason !== "")
+
+            const w = createTemporaryObject(mainComponent, null, { missingProject: s.missing, missingReason: s.reason })
+            const dialog = findChild(w, "missingProjectDialog")
+            tryCompare(dialog, "opened", true)
+            verify(!findChild(w, "welcomeDialog").visible)
+            // Still not there: it asks again
+            dialog.accept()
+            tryCompare(dialog, "visible", false)
+            tryCompare(dialog, "opened", true)
+            compare(Store.databasePath, usual)
+            // Plugged in
+            verify(testDatabase.rename(away, stick))
+            dialog.accept()
+            tryCompare(dialog, "visible", false)
+            compare(Store.databasePath, stick)
+            compare(w.athlete, id)
+
+            // Or the user goes on in the usual one
+            testDatabase.start(folder + "/nie.trainingsplaner", usual)
+            compare(testDatabase.lastProject(), folder + "/nie.trainingsplaner")
+            dialog.open()
+            tryCompare(dialog, "opened", true)
+            dialog.reject()
+            compare(testDatabase.lastProject(), usual)
+        }
+
         // The window follows: its title names the project, the pages show
         // the other file's athletes, a new project brings the welcome dialog
         function test_windowFollows() {

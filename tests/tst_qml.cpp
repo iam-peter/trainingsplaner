@@ -1,5 +1,6 @@
 #include "bakimport.h"
 #include "database.h"
+#include "store.h"
 #include "update.h"
 
 #include <QGuiApplication>
@@ -13,6 +14,7 @@
 #include <QQmlContext>
 #include <QQmlEngine>
 #include <QQuickStyle>
+#include <QSettings>
 #include <QSqlQuery>
 #include <QTemporaryDir>
 #include <QtQml/qqmlextensionplugin.h>
@@ -70,6 +72,20 @@ public slots:
         QSqlQuery q;
         QVERIFY(q.exec(QStringLiteral("PRAGMA query_only = %1").arg(on ? 1 : 0)));
     }
+
+    // Opens the project as the program does at start (last as the settings
+    // have it); the caller opens the tests' own again
+    QVariantMap start(const QString &last, const QString &usual)
+    {
+        QSettings().setValue(QStringLiteral("project/last"), last);
+        Database::close();
+        const Store::Start s = Store::openStartProject(usual);
+        return {{QStringLiteral("ok"), s.ok}, {QStringLiteral("path"), s.path},
+                {QStringLiteral("missing"), s.missing}, {QStringLiteral("reason"), s.reason},
+                {QStringLiteral("last"), lastProject()}};
+    }
+    QString lastProject() { return QSettings().value(QStringLiteral("project/last")).toString(); }
+    bool rename(const QString &from, const QString &to) { return QFile::rename(from, to); }
 
 private:
     void writeUpdateFixtures()

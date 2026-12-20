@@ -104,9 +104,19 @@ public:
     Q_INVOKABLE QString openProject(const QString &file);
     // A copy of the open project, which the program then works in
     Q_INVOKABLE QString saveProjectAs(const QString &file);
-    // The file to open at start: the last project, else the usual one in
-    // the user profile; and recording the file opened at start
-    static QString startProject();
+    // Opens the project at start: the last one, else the usual file in the
+    // user profile. When the last one is not there (a USB stick not plugged
+    // in) or cannot be opened, missing names it and reason says why; it
+    // stays the last one until the user decides otherwise (keepProject).
+    struct Start
+    {
+        bool ok = false;
+        QString path, error; // what was opened, or why nothing could be
+        QString missing, reason;
+    };
+    static Start openStartProject(const QString &usual);
+    // The open project is the one to start with from now on
+    Q_INVOKABLE void keepProject();
     static void rememberProject(const QString &path);
     QVariantMap printOptions() const;
     void setPrintOptions(const QVariantMap &v);

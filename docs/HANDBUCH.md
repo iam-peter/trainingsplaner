@@ -64,7 +64,10 @@ Seite hat:
 
 **Projekte.** Ein Projekt ist eine Datei. Jede Änderung wird sofort darin
 gespeichert, einen Knopf „Speichern“ braucht es deshalb nicht. Das Programm
-öffnet beim Start das zuletzt benutzte Projekt.
+öffnet beim Start das zuletzt benutzte Projekt. Fehlt es, etwa weil der
+USB-Stick nicht steckt, öffnet es das übliche und sagt das: *Erneut
+versuchen* öffnet das fehlende, sobald es wieder da ist, mit *Hier
+weiterarbeiten* startet das Programm künftig mit dem anderen.
 
 > **Beispiel:** Um die Beispieldaten getrennt von Ihren echten Daten
 > anzusehen, wählen Sie *Hantel-Menü › Neues Projekt…* und geben z. B.

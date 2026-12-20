@@ -956,13 +956,30 @@ QVariantList Store::recentProjects() const
     return list;
 }
 
-QString Store::startProject()
+Store::Start Store::openStartProject(const QString &usual)
 {
+    Start s;
     const QString last = QSettings().value(QStringLiteral("project/last")).toString();
-    if (!last.isEmpty() && QFileInfo(last).isFile())
-        return last;
-    return QDir(QStandardPaths::writableLocation(QStandardPaths::AppDataLocation))
-        .filePath(QStringLiteral("trainingsplaner.sqlite"));
+    if (!last.isEmpty() && !sameFile(last, usual)) {
+        s.path = last;
+        // Only a file that exists: opening would create an empty one
+        if (Database::open(last, &s.reason, true)) {
+            s.ok = true;
+            return s;
+        }
+        s.missing = last;
+    }
+    s.path = usual;
+    s.ok = Database::open(usual, &s.error);
+    if (s.ok && s.missing.isEmpty())
+        rememberProject(usual);
+    return s;
+}
+
+void Store::keepProject()
+{
+    rememberProject(Database::path());
+    emit projectChanged(); // the recent ones
 }
 
 void Store::rememberProject(const QString &path)
