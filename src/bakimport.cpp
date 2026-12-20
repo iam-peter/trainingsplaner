@@ -11,6 +11,7 @@
 #include <QSqlError>
 #include <QSqlQuery>
 
+#include <algorithm>
 #include <cmath>
 
 namespace {
@@ -459,7 +460,11 @@ Result importText(const QString &text, bool ignoreTimestamps)
 
     QSqlDatabase d = QSqlDatabase::database();
     d.transaction();
-    const QList<Incoming> rows = convert(parsed, text.contains(Tables::fileMark()), r);
+    QList<Incoming> rows = convert(parsed, text.contains(Tables::fileMark()), r);
+    // Athletes and MAZ first: whether their rows come in depends on them
+    std::stable_partition(rows.begin(), rows.end(), [](const Incoming &row) {
+        return row.spec->name == QLatin1String("athletes") || row.spec->name == QLatin1String("macrocycles");
+    });
 
     // When a row was deleted here, by its key as the log has it; a table's
     // log is read once
@@ -476,8 +481,39 @@ Result importText(const QString &text, bool ignoreTimestamps)
             parts.append(k.toString());
         return log->value(parts.join(QChar(0x1f)));
     };
+    // An athlete or MAZ that was deleted here and did not come back with the
+    // file. Rows of one would belong to nobody and be seen nowhere.
+    QHash<QString, bool> gone;
+    const auto parentGone = [&](const QString &table, const QString &id) {
+        const QString k = table + QChar(0x1f) + id;
+        if (const auto it = gone.constFind(k); it != gone.cend())
+            return *it;
+        QSqlQuery q(d);
+        q.prepare(QStringLiteral("SELECT 1 FROM %1 WHERE id = ?").arg(table));
+        q.addBindValue(id);
+        const bool missing = execQuery(q, &r.errors) && !q.next() && deletedAt(table, {id}).isValid();
+        gone.insert(k, missing);
+        return missing;
+    };
+    const auto ownerGone = [&](const TableSpec &spec, const QVariantMap &v) {
+        for (const QString &c : spec.fileColumns) {
+            const QString column = spec.column(c);
+            const QString id = v.value(c).toString();
+            if (column == QLatin1String("owner") && id.startsWith(QLatin1Char('#'))) {
+                if (parentGone(QStringLiteral("macrocycles"), id.mid(1)))
+                    return true;
+            } else if (column == QLatin1String("owner") || column == QLatin1String("athlete_id")) {
+                if (parentGone(QStringLiteral("athletes"), id))
+                    return true;
+            } else if (column == QLatin1String("macrocycle_id")) {
+                if (parentGone(QStringLiteral("macrocycles"), id))
+                    return true;
+            }
+        }
+        return false;
+    };
     int stayDeleted = 0;
-    for (const Incoming &row : rows) {
+    for (const Incoming &row : std::as_const(rows)) {
         const TableSpec *spec = row.spec;
         QVariantMap v = row.v;
 
@@ -528,6 +564,12 @@ Result importText(const QString &text, bool ignoreTimestamps)
                 ++stayDeleted;
                 continue;
             }
+        }
+
+        if (!exists && ownerGone(*spec, v)) {
+            ++count.skipped;
+            ++stayDeleted;
+            continue;
         }
 
         const QStringList columns = spec->stored();

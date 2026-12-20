@@ -70,6 +70,7 @@ private slots:
     void exportRoundTrip();
     void printLongSteps();
     void importLargeFile();
+    void importNothingOfDeleted();
     void importKeepsDeletions();
     void exportOtherScripts();
     void lineNotes();
@@ -1578,6 +1579,52 @@ void TestCore::importLargeFile()
     QVERIFY2(manyErrors[0].startsWith(QStringLiteral("Zeile 24001:")), qPrintable(manyErrors[0]));
     // Eight times the rows: eight times as long, not 64
     QVERIFY2(manyTime < 30 * fewTime, qPrintable(QStringLiteral("%1 ms, %2 ms").arg(fewTime / 1000000).arg(manyTime / 1000000)));
+}
+
+// Newer rows of an athlete or a MAZ deleted here stay out as well: they
+// would belong to nobody. Overwriting brings both back.
+void TestCore::importNothingOfDeleted()
+{
+    const QString first = Database::path();
+    Database::close();
+    QVERIFY(Database::open(m_dir.filePath(QStringLiteral("orphans.sqlite"))));
+    Athlete a;
+    a.lastName = QStringLiteral("Weg");
+    a.firstName = QStringLiteral("Wanda");
+    const QString id = Database::saveAthlete(a);
+    Maz m;
+    m.name = QStringLiteral("Fort");
+    m.from = QDate(2026, 3, 2);
+    m.to = QDate(2026, 3, 9);
+    const QString mazId = Planning::saveMaz(m);
+    const QString before = BakExport::exportText({BakExport::Filter::All, {}, {}, {}, {}});
+    // Elsewhere, later: a session and a target of the framework plan
+    const QString later = Database::stampText(Database::now().addSecs(3600));
+    const QString newer = before
+                          + QStringLiteral("INSERT IGNORE INTO te VALUES (\"%1\",\"2026-03-02\",\"1\",\"1\",\"P\",\"N\",\"%2\",NOW(),"
+                                           "\"u\",\"0\",NULL,NULL,\"\")\r\n").arg(id, later)
+                          + QStringLiteral("INSERT IGNORE INTO wo VALUES (\"%1\",\"2026-03-02\",\"N\",\"%2\",NOW(),\"u\","
+                                           "\"3\",\"\",NULL,NULL,NULL,NULL)\r\n").arg(mazId, later);
+    QVERIFY(Database::removeAthlete(id));
+    QVERIFY(Planning::removeMaz(mazId));
+    const auto rows = [](const QString &table) {
+        QSqlQuery q(QStringLiteral("SELECT COUNT(*) FROM ") + table);
+        return q.next() ? q.value(0).toInt() : -1;
+    };
+    BakImport::Result r = BakImport::importText(newer);
+    QVERIFY2(r.ok && r.errors.isEmpty(), qPrintable(r.summary()));
+    QCOMPARE(rows(QStringLiteral("athletes")), 0);
+    QCOMPARE(rows(QStringLiteral("sessions")), 0);
+    QCOMPARE(rows(QStringLiteral("weeks")), 0);
+    QVERIFY2(r.notes.join(QLatin1Char(' ')).contains(QStringLiteral("4 Einträge")), qPrintable(r.summary()));
+
+    r = BakImport::importText(newer, true);
+    QVERIFY2(r.ok && r.errors.isEmpty(), qPrintable(r.summary()));
+    QCOMPARE(rows(QStringLiteral("athletes")), 1);
+    QCOMPARE(rows(QStringLiteral("sessions")), 1);
+    QCOMPARE(rows(QStringLiteral("weeks")), 1);
+    Database::close();
+    QVERIFY(Database::open(first));
 }
 
 // What was deleted here stays deleted when an older export comes in; a
