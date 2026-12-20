@@ -34,8 +34,8 @@ Page {
 
     // An ITP, a RO or Laststufen are shown, not the MAZ
     readonly property bool planShown: roMode || tabs.currentIndex > 0
-    readonly property string undoLabel: (Plan.undoRevision, Plan.undoLabel(owner))
-    readonly property string redoLabel: (Plan.undoRevision, Plan.redoLabel(owner))
+    readonly property string undoLabel: Plan.undoRevision >= 0 ? Plan.undoLabel(owner) : ""
+    readonly property string redoLabel: Plan.undoRevision >= 0 ? Plan.redoLabel(owner) : ""
 
     // Takes back the last change to the plan shown; the view then shows
     // what changed (Werte or Laststufen, with its exercise)

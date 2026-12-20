@@ -73,6 +73,17 @@ Item {
             compare(Plan.undoLabel(max), "")
         }
 
+        // The buttons follow every change, also while the plan stays shown
+        function test_labelsFollow() {
+            compare(page.undoLabel, "")
+            put(0, 0, "20")
+            verify(page.undoLabel !== "")
+            verify(findChild(page, "planUndo").enabled)
+            Plan.undo(max)
+            compare(page.undoLabel, "")
+            verify(page.redoLabel !== "")
+        }
+
         // One athlete's steps stay apart from another's
         function test_perPlan() {
             put(0, 0, "20")

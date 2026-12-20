@@ -30,7 +30,8 @@ FocusScope {
     // Last week and the ITP's targets (Store.weekContext)
     property var context: ({})
     // How much the athlete usually adds per step, for the proposals
-    readonly property real jump: (Store.dataVersion, exercise > 0 && athleteId !== "" ? Store.usualJump(athleteId, monday, exercise) : 5)
+    readonly property real jump: Store.dataVersion >= 0 && exercise > 0 && athleteId !== ""
+                                  ? Store.usualJump(athleteId, monday, exercise) : 5
     // The athlete's earlier lines of the exercise, offered in each row
     readonly property var recentSteps: (Store.dataVersion, exercise > 0 && athleteId !== "" ? Store.recentSteps(athleteId, exercise) : [])
 
@@ -477,8 +478,8 @@ FocusScope {
                 color: Styles.TokenInterface.semantics.text_muted
             }
             Label {
-                readonly property var itp: editor.valid && editor.opened
-                                           ? (Plan.mazList, Plan.undoRevision, Plan.itpForWeek(editor.athleteId, editor.monday, editor.exercise)) : null
+                readonly property var itp: editor.valid && editor.opened && Plan.mazList && Plan.undoRevision >= 0
+                                           ? Plan.itpForWeek(editor.athleteId, editor.monday, editor.exercise) : null
                 visible: itp !== null && itp.has
                 Layout.fillWidth: true
                 wrapMode: Text.Wrap
