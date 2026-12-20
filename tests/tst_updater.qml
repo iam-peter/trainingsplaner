@@ -36,6 +36,15 @@ TestCase {
         verify(Updater.error.indexOf("Prüfsumme") >= 0, Updater.error)
     }
 
+    // GitHub sends no checksum: nothing is downloaded, nothing runs
+    function test_withoutChecksumIsRefused() {
+        check("unchecked", "available")
+        Updater.install()
+        tryCompare(Updater, "state", "error")
+        verify(Updater.error.indexOf("keine Prüfsumme") > 0, Updater.error)
+        verify(Updater.releasePage.toString() !== "")
+    }
+
     function test_sameOrOlderVersion() {
         check("same", "upToDate")
     }

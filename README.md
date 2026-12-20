@@ -43,7 +43,8 @@ the Windows installer, *Jetzt aktualisieren* downloads the new installer,
 checks its SHA-256 against the one GitHub publishes, runs it silently and
 starts the new version. On macOS, Linux and from the zip it opens the
 download. The training data stays in the user's profile and survives
-updates and uninstalling.
+updates and uninstalling. Without a published checksum it installs nothing
+and points to the download instead.
 
 ## Features
 

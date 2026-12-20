@@ -102,7 +102,7 @@ private:
             const QJsonObject a{
                 {QStringLiteral("name"), Update::assetName(Update::currentPlatform())},
                 {QStringLiteral("size"), installer.size()},
-                {QStringLiteral("digest"), QString::fromLatin1("sha256:" + digest)},
+                {QStringLiteral("digest"), digest.isEmpty() ? QJsonValue() : QJsonValue(QString::fromLatin1("sha256:" + digest))},
                 {QStringLiteral("browser_download_url"), QUrl::fromLocalFile(assetPath).toString()},
             };
             const QJsonObject r{
@@ -119,6 +119,7 @@ private:
         release(QStringLiteral("newer.json"), QStringLiteral("99.0.0"), sha);
         release(QStringLiteral("same.json"), QStringLiteral("0.0.1"), sha);
         release(QStringLiteral("broken.json"), QStringLiteral("99.0.0"), QByteArray(64, '0'));
+        release(QStringLiteral("unchecked.json"), QStringLiteral("99.0.0"), QByteArray());
         m_fixtures.insert(QStringLiteral("missing"), QUrl::fromLocalFile(m_dir.filePath(QStringLiteral("none.json"))));
     }
 

@@ -178,6 +178,14 @@ void Updater::install()
         return;
     }
 
+    // Nothing unchecked is run: the user can still get it by hand
+    if (m_release.sha256.size() != QCryptographicHash::hashLength(QCryptographicHash::Sha256)) {
+        setState(QStringLiteral("error"),
+                 QStringLiteral("GitHub nennt für diese Version keine Prüfsumme, das Programm installiert sie deshalb "
+                                "nicht selbst. Über „Auf GitHub ansehen“ lässt sie sich herunterladen."));
+        return;
+    }
+
     const QString dir = QStandardPaths::writableLocation(QStandardPaths::TempLocation)
                         + QStringLiteral("/trainingsplaner-update");
     QDir().mkpath(dir);
@@ -228,7 +236,7 @@ void Updater::finishDownload()
         problem = errorText(reply);
     else if (m_release.size > 0 && m_file.size() != m_release.size)
         problem = QStringLiteral("Der Download ist unvollständig.");
-    else if (!m_release.sha256.isEmpty() && m_hash.result() != m_release.sha256)
+    else if (m_hash.result() != m_release.sha256)
         problem = QStringLiteral("Die heruntergeladene Datei ist beschädigt (Prüfsumme stimmt nicht).");
     if (!problem.isEmpty()) {
         m_file.remove();
