@@ -117,6 +117,16 @@ Item {
         }
 
         // An empty week starts with one row to type in, which is not a change
+        // An imported value finer than the category's decimals keeps them
+        // when another row is added
+        function test_finerValueStays() {
+            compare(Store.saveWeekInfo(athlete, monday, [{ date: monday, time: "", code: "KG", value: "72,55" }]), "")
+            compare(Store.dayInfo(athlete, monday)[0].valueText, "72,55")
+            const rows = Store.dayInfo(athlete, monday).map(e => ({ date: e.date, time: e.time, code: e.code, value: e.valueText }))
+            compare(Store.saveWeekInfo(athlete, monday, rows.concat([{ date: monday, time: "", code: "CRE", value: "5" }])), "")
+            compare(Store.dayInfo(athlete, monday).find(e => e.code === "KG").value, 72.55)
+        }
+
         function test_emptyWeekHasARow() {
             dialog.edit(athlete, monday)
             tryCompare(dialog, "opened", true)

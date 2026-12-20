@@ -92,6 +92,16 @@ Item {
             for (const text of ["63,4 kg", "abc", "-5", "634000", "nan"])
                 verify(Store.saveCompetition(Object.assign({ bodyWeight: text }, c), "2031-05-02", "").indexOf("Körpergewicht") === 0, text)
             compare(stored(), 63.4)
+
+            // An imported 60,95 kg stays so when only the name changes
+            Store.saveCompetition(Object.assign({ bodyWeight: "60,95" }, c), "2031-05-02", "")
+            page.athleteId = "test_tina"
+            page.reload()
+            page.edit(page.list.find(x => x.date === "2031-05-02"))
+            findChild(page, "competitionName").text = "Waage 2"
+            page.save()
+            compare(page.error, "")
+            compare(stored(), 60.95)
             Store.removeCompetition("test_tina", "2031-05-02", "")
         }
 

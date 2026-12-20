@@ -384,8 +384,16 @@ QVariantList defaultInfoCategories()
             c("CH alpha", "CHA", "g", 0, "SUM")};
 }
 
+// With more decimals when the number has them (imported ones can): the
+// text goes back into the form's field and is what gets saved
 QString formatNumber(double v, int decimals)
 {
+    const auto whole = [v](int d) {
+        const double x = v * std::pow(10.0, d);
+        return std::abs(x - std::round(x)) < 1e-6;
+    };
+    while (decimals < 3 && !whole(decimals))
+        ++decimals;
     return QLocale(QLocale::German).toString(v, 'f', qBound(0, decimals, 3));
 }
 

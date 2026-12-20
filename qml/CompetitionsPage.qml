@@ -78,6 +78,13 @@ Page {
         tabs.currentIndex = 1
     }
 
+    // To 0.1 kg, or as exactly as it came with an import: the text is what
+    // gets saved, also when only the note was changed
+    function weightText(kg) {
+        const tenths = Math.abs(kg * 10 - Math.round(kg * 10)) < 1e-6
+        return kg.toLocaleString(Qt.locale("de_DE"), "f", tenths ? 1 : 2)
+    }
+
     function edit(c) {
         current = c
         formAthlete = athleteId
@@ -87,7 +94,7 @@ Page {
         typeBox.currentIndex = c ? c.type : 0
         nameField.text = c ? c.name : ""
         placeField.text = c ? c.place : ""
-        weightField.text = c && c.bodyWeight > 0 ? c.bodyWeight.toLocaleString(Qt.locale("de_DE"), "f", 1) : ""
+        weightField.text = c && c.bodyWeight > 0 ? weightText(c.bodyWeight) : ""
         // (the attempt fields are not made yet while the page is built)
         for (let i = 0; i < Math.min(3, snatchRepeater.count, cjRepeater.count); ++i) {
             snatchRepeater.itemAt(i).setValue(c ? c.snatch[i] : 0)
