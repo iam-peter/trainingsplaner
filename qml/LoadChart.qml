@@ -216,7 +216,8 @@ Item {
                 // The load's letter at the top of its bar, clear of the dots
                 if (c.load[i] !== "" && barW >= 10) {
                     ctx.textBaseline = "top"
-                    ctx.fillStyle = c.load[i] === "g" || !t ? chart.s.text_default : "white"
+                    // Dark on the light bar in the dark scheme as well
+                    ctx.fillStyle = !t ? chart.s.text_default : c.load[i] === "g" ? "#1f2937" : "white"
                     ctx.fillText(c.load[i], chart.xAt(i), (t ? yBottom(t) : yBottom(0) - 14) + 2)
                 }
             }
@@ -225,6 +226,10 @@ Item {
                 if (a) {
                     ctx.fillStyle = chart.s.text_default
                     ctx.beginPath(); ctx.arc(chart.xAt(i), yBottom(a), 3.5, 0, 2 * Math.PI); ctx.fill()
+                    // A rim, to stand out from a bar as light or as dark
+                    ctx.strokeStyle = chart.s.background_default
+                    ctx.lineWidth = 1
+                    ctx.stroke()
                 }
                 const p = chart.plannedAt("wh", i)
                 if (p) {

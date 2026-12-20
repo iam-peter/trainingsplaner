@@ -239,6 +239,8 @@ Page {
     // The full toolbar needs about 1570 px; narrower, the buttons on its
     // right show their icons only, their names as tips
     readonly property bool compactBar: width < 1600
+    // In the smallest windows the rest gives way too
+    readonly property bool narrowBar: width < 1180
 
     // The latest week with sessions of the variant shown; in the month
     // view its month. Without any, nothing happens.
@@ -608,7 +610,7 @@ Page {
 
             ValueComboBox {
                 id: athleteBox
-                Layout.preferredWidth: 220
+                Layout.preferredWidth: page.narrowBar ? 130 : 220
                 model: Store.selectableAthletes
                 value: page.athleteId
                 displayText: currentIndex < 0 ? "Sportler wählen" : currentText
@@ -703,7 +705,8 @@ Page {
             }
             IconButton {
                 iconName: "calendar"
-                text: "Heute"
+                text: page.narrowBar && !page.monthMode ? "" : "Heute"
+                toolTip: page.narrowBar ? "Heute" : ""
                 onClicked: page.monthMode ? page.monthDay = Store.today() : page.monday = Store.mondayOf(Store.today())
             }
             // "Letzter Eintrag", as in IDA: the latest week with sessions
@@ -781,7 +784,7 @@ Page {
                 id: previousBox
                 visible: !page.monthMode
                 objectName: "previousBox"
-                text: "Vorwoche"
+                text: page.narrowBar ? "VW" : "Vorwoche"
                 checked: Store.showPreviousWeek
                 onToggled: Store.showPreviousWeek = checked
                 ToolTip.visible: hovered
@@ -853,6 +856,7 @@ Page {
             }
             IconButton {
                 visible: !page.monthMode
+                objectName: "pdfButton"
                 iconName: "file-down"
                 text: page.compactBar ? "" : "PDF"
                 toolTip: "Wochenplan als PDF speichern"

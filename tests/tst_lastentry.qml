@@ -5,6 +5,7 @@ import Trainingsplaner
 // "Letzter Eintrag": a click (or Ctrl+End) shows the latest week with
 // sessions of the variant shown, in the month view its month
 Item {
+    id: window
     width: 1366
     height: 860
 
@@ -74,6 +75,16 @@ Item {
             verify(bar.implicitWidth <= bar.width, bar.implicitWidth + " > " + bar.width)
             compare(findChild(page, "copyWeekButton").text, "")
             compare(findChild(page, "copyWeekButton").toolTip, "Woche kopieren")
+            // Down to the smallest window (Main.qml: 1000 px)
+            const before = window.width
+            for (const w of [1179, 1100, 1000]) {
+                window.width = w
+                tryCompare(page, "width", w)
+                waitForRendering(page)
+                const pdf = findChild(page, "pdfButton")
+                verify(pdf.mapToItem(page, pdf.width, 0).x <= w - 8, w + ": " + pdf.mapToItem(page, pdf.width, 0).x)
+            }
+            window.width = before
         }
 
         function test_4_month() {
