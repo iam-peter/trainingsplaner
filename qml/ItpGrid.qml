@@ -300,7 +300,9 @@ Item {
                             // Taken, the field shows it, so leaving it
                             // saves nothing else
                             itp.takeProposal(cell.row, cell.column)
-                            text = cell.display
+                            // (bound: in the last week the field stays,
+                            // and has to follow what changes there later)
+                            text = Qt.binding(() => cell.display)
                         } else {
                             commit()
                         }

@@ -238,5 +238,31 @@ Item {
             tryCompare(error, "visible", false)
             Plan.undo(max)
         }
+
+        // A proposal taken in the last week, where the field stays: what
+        // changes there later is shown, and not written over on leaving
+        function test_proposalInLastWeek() {
+            const id = Plan.saveMaz({ name: "Letzte", shortName: "L", sex: 0, from: "10/2034", to: "11/2034" }).id
+            Plan.saveMazAthlete({ mazId: id, athleteId: max, targetSnatch: 100, targetCleanJerk: 120 })
+            const last = Store.addWeeks(Plan.maz(id).fromMonday, 1)
+            Plan.setWeekTarget({ owner: Plan.roOwner(id), monday: last, exercise: 1, wh: 80 })
+            page.showTab("itp")
+            page.chooseMaz(id)
+            const table = findChild(page, "itpTable")
+            waitForRendering(table)
+            const editor = (r, c) => { const i = table.itemAtCell(Qt.point(c, r)); return i ? i.editor : null }
+            table.focusCell(1, 0)
+            tryVerify(() => editor(1, 0) && editor(1, 0).activeFocus)
+            keyClick(Qt.Key_Return, Qt.ControlModifier)
+            compare(Plan.itpForWeek(max, last, 1).wh, 80)
+            Plan.scaleTargets({ owner: max, from: last, to: last, exercises: [1], wh: true, percent: 50 })
+            compare(editor(1, 0).text, "40")
+            table.focusCell(0, 0)
+            compare(Plan.itpForWeek(max, last, 1).wh, 40)
+            page.chooseMaz("")
+            Plan.removeMaz(id)
+            while (Plan.undoLabel(max) !== "")
+                Plan.undo(max)
+        }
     }
 }
