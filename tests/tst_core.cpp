@@ -69,6 +69,7 @@ private slots:
     void printWithAllOptions();
     void exportRoundTrip();
     void printLongSteps();
+    void printHeaderApart();
     void printLongSessionNote();
     void printSummaryFits();
     void importLargeFile();
@@ -1615,6 +1616,35 @@ void TestCore::printLongSessionNote()
     }
     for (const QString &word : std::as_const(words))
         QVERIFY2(printed.contains(word), qPrintable(word));
+}
+
+// The date stands clear of a long trainer or Verein
+void TestCore::printHeaderApart()
+{
+    Week w;
+    w.monday = QDate(2026, 11, 9);
+    for (const QString &name : {QStringLiteral("Kurz"), QStringLiteral("Athletenverein 1898 Musterstadt-Nordwest e. V., Abt. Heben"),
+                                QStringLiteral("Verein ").repeated(30)}) {
+        WeekReport::Header header;
+        header.trainer = name;
+        header.organisation = name;
+        QBuffer buffer;
+        TextPage page(&buffer);
+        WeekReport::render(&page, w, header, {});
+        QList<DrawnText> top;
+        bool date = false;
+        for (const DrawnText &t : std::as_const(page.engine.texts)) {
+            if (t.text.startsWith(QLatin1String("WOCHENPLAN")) || t.text.startsWith(QLatin1String("TRAININGSWOCHE")))
+                break;
+            date |= t.text.startsWith(QLatin1String("erstellt am"));
+            top.append(t);
+        }
+        QVERIFY(date);
+        for (qsizetype i = 0; i < top.size(); ++i) {
+            for (qsizetype j = i + 1; j < top.size(); ++j)
+                QVERIFY2(!top[i].rect.intersects(top[j].rect), qPrintable(top[i].text + QLatin1Char('|') + top[j].text));
+        }
+    }
 }
 
 // The time to read a file grows with its size, not with its square, and

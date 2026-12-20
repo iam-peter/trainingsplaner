@@ -469,15 +469,24 @@ void render(QPagedPaintDevice *device, const Week &week, const Header &header, c
     const double W = pg.width();
 
     const double lineH = pg.mm(5.5 * o.fontNormal / 10.0);
+    // When it was printed: which version of the plan hangs on the wall.
+    // Between the trainer and the Verein, or below them when one is long
+    const QString created = WeekReport::createdText(QDate::currentDate());
+    const QString trainer = header.trainer.isEmpty() ? QString() : QStringLiteral("Trainer: ") + header.trainer;
+    const double half = W / 2 - pg.mm(2);
+    const double createdW = QFontMetricsF(font(o.fontSmall), p->device()).horizontalAdvance(created);
+    const QFontMetricsF names(font(o.fontNormal), p->device());
+    const bool beside = qMax(names.horizontalAdvance(trainer), names.horizontalAdvance(header.organisation))
+                        < (W - createdW) / 2 - pg.mm(2);
     p->setFont(font(o.fontNormal));
-    if (!header.trainer.isEmpty())
-        p->drawText(QRectF(0, 0, W / 2, lineH), Qt::AlignLeft | Qt::AlignVCenter,
-                    QStringLiteral("Trainer: ") + header.trainer);
-    p->drawText(QRectF(W / 2, 0, W / 2, lineH), Qt::AlignRight | Qt::AlignVCenter,
-                header.organisation);
-    // When it was printed: which version of the plan hangs on the wall
+    p->drawText(QRectF(0, 0, half, lineH), Qt::AlignLeft | Qt::AlignVCenter,
+                names.elidedText(trainer, Qt::ElideRight, half));
+    p->drawText(QRectF(W - half, 0, half, lineH), Qt::AlignRight | Qt::AlignVCenter,
+                names.elidedText(header.organisation, Qt::ElideRight, half));
+    if (!beside)
+        pg.y += lineH;
     p->setFont(font(o.fontSmall));
-    p->drawText(QRectF(W / 4, 0, W / 2, lineH), Qt::AlignCenter, WeekReport::createdText(QDate::currentDate()));
+    p->drawText(QRectF(0, pg.y, W, lineH), Qt::AlignCenter, created);
     pg.y += lineH;
 
     const double titleH = pg.mm(7 * o.fontLarge / 12.0);
