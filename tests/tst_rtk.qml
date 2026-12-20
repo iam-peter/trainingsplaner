@@ -51,8 +51,14 @@ Item {
             const box = findChild(pane, "templateBox")
             verify(box.enabled)
             findChild(pane, "mazFrom").text = "10/2031"
+            // Another one chosen first: its texts give way, a typed one stays
+            box.currentIndex = 1
+            box.activated(1)
+            compare(findChild(pane, "mazName").text, "RTK U13")
+            findChild(pane, "mazShort").text = "Mein"
             box.currentIndex = 3
             box.activated(3)
+            compare(findChild(pane, "mazShort").text, "Mein")
             compare(findChild(pane, "mazName").text, "RTK U17")
             compare(findChild(pane, "mazTo").text, "22/2031")
             compare(findChild(pane, "mazBuildUp").text, "16/2031")

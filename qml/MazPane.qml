@@ -32,16 +32,20 @@ RowLayout {
     // with "Hinzufügen" its Rahmenorientierung
     property var template: null
 
+    // The texts the template chosen before gave: another one replaces them,
+    // what the coach typed stays
+    property var templateTexts: ["", "", ""]
+
     function applyTemplate() {
         const t = template
         if (!t)
             return
-        if (nameField.text.trim() === "")
-            nameField.text = "RTK " + t.key
-        if (shortField.text.trim() === "")
-            shortField.text = t.key
-        if (noteField.text.trim() === "")
-            noteField.text = "Rahmenorientierung der RTK 2019, " + t.key
+        const texts = ["RTK " + t.key, t.key, "Rahmenorientierung der RTK 2019, " + t.key]
+        ;[nameField, shortField, noteField].forEach((field, i) => {
+            if (field.text.trim() === "" || field.text === templateTexts[i])
+                field.text = texts[i]
+        })
+        templateTexts = texts
         if (fromField.monday === "")
             fromField.text = Store.weekLabel(Store.mondayOf(Store.today()))
         const week = n => Store.weekLabel(Store.addWeeks(fromField.monday, n))
@@ -65,6 +69,7 @@ RowLayout {
         peakField.text = m ? m.peakPhase : ""
         noteField.text = m ? m.note : ""
         template = null
+        templateTexts = ["", "", ""]
         templateBox.currentIndex = 0
         error = ""
         errorField = ""
@@ -176,7 +181,7 @@ RowLayout {
                     onTextEdited: pane.edited("name")
                 }
                 Label { text: "Kurzbezeichnung:" }
-                TextField { id: shortField; Layout.preferredWidth: 100; onTextEdited: pane.dirty = true }
+                TextField { id: shortField; objectName: "mazShort"; Layout.preferredWidth: 100; onTextEdited: pane.dirty = true }
                 // What is missing or wrong, under the row of its field
                 Item { visible: pane.errorField === "name"; implicitWidth: 1 }
                 Label {
