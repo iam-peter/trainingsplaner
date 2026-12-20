@@ -219,5 +219,24 @@ Item {
             page.chooseMaz("")
             Plan.removeMaz(id)
         }
+
+        // Another athlete's plan that cannot be stored: the program says so
+        function test_templateFails() {
+            put(0, 0, "20")
+            page.showTab("itp")
+            page.chooseMaz("")
+            const dialog = findChild(page, "templateDialog"), error = findChild(page, "templateError")
+            dialog.open()
+            tryCompare(dialog, "opened", true)
+            findChild(dialog.contentItem, "templateAthlete").currentIndex = 0
+            testDatabase.setReadOnly(true)
+            dialog.accept()
+            testDatabase.setReadOnly(false)
+            tryCompare(error, "opened", true)
+            compare(at(0, 0), "20")
+            error.close()
+            tryCompare(error, "visible", false)
+            Plan.undo(max)
+        }
     }
 }

@@ -538,6 +538,7 @@ Page {
                 Layout.leftMargin: 24
                 ComboBox {
                     id: otherAthlete
+                    objectName: "templateAthlete"
                     visible: !page.roMode
                     implicitWidth: 200
                     model: Store.selectableAthletes.filter(a => a.id !== page.athleteId)
@@ -572,7 +573,10 @@ Page {
             if (!src)
                 return
             const fromOwner = page.roMode ? Plan.roOwner(src.id) : otherAthlete.currentValue
-            Plan.copyPlan(fromOwner, src.fromMonday, page.owner, page.fromMonday, Math.min(src.weeks, page.weeks))
+            if (!Plan.copyPlan(fromOwner, src.fromMonday, page.owner, page.fromMonday, Math.min(src.weeks, page.weeks))) {
+                templateError.text = Store.saveError()
+                templateError.open()
+            }
         }
     }
 
