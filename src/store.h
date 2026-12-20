@@ -362,6 +362,8 @@ public:
                                   const QString &variant, const QUrl &file, bool open);
 
 signals:
+    // A competition has another date: forms that hold it follow
+    void competitionMoved(const QString &athleteId, const QString &oldDate, const QString &time, const QString &date);
     void athletesChanged();
     void settingsChanged();
     void clipboardChanged();

@@ -34,6 +34,20 @@ Page {
         stale = false
         list = athleteId !== "" ? Store.competitions(athleteId) : []
         reloadTrend()
+        followList()
+    }
+
+    // The form after a change made elsewhere (the month view): as stored
+    // now. With edits of its own it keeps them; a competition that is gone
+    // is a new one then.
+    function followList() {
+        if (!current || formAthlete !== athleteId)
+            return
+        const now = list.find(c => c.date === current.date && c.time === current.time) || null
+        if (!dirty)
+            edit(now)
+        else
+            current = now
     }
 
     // The list with the competitions to come under their own heading,
@@ -158,6 +172,16 @@ Page {
     Connections {
         target: Store
         function onAthletesChanged() { page.selectDefaultAthlete() }
+        // Moved in the month view: the form keeps to its competition, or
+        // saving it would enter it on the old date a second time
+        function onCompetitionMoved(athleteId, oldDate, time, date) {
+            const c = page.current
+            if (!c || page.formAthlete !== athleteId || c.date !== oldDate || c.time !== time)
+                return
+            if (dateField.text === c.dateText)
+                dateField.text = Store.formatDate(date)
+            page.current = Object.assign({}, c, { date: date, dateText: Store.formatDate(date) })
+        }
         // Another project or an import: the form shows what is stored
         // there now, also for an athlete both projects have
         function onDataReplaced() {

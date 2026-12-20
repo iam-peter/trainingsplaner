@@ -2425,8 +2425,10 @@ QString Store::saveCompetitionDate(const QString &athleteId, const QString &date
     // loses nothing
     if (!Competitions::save(c))
         return QStringLiteral("Speichern fehlgeschlagen.");
-    if (moved)
+    if (moved) {
         Competitions::remove(athleteId, od, ot);
+        emit competitionMoved(athleteId, od.toString(Qt::ISODate), Times::optional(ot), d.toString(Qt::ISODate));
+    }
     bump();
     return QString();
 }

@@ -79,6 +79,35 @@ Item {
             Store.removeAthlete(b)
         }
 
+        // Moved or renamed in the month view while the form shows it:
+        // saving changes that competition, not a copy on the old date
+        function test_movedElsewhere() {
+            const id = Store.saveAthlete({ lastName: "Umzug", firstName: "Uta", sex: 1 })
+            Store.saveCompetition({ athleteId: id, date: "2031-03-07", name: "Pokal", type: 0 }, "", "")
+            page.athleteId = id
+            page.edit(page.list[0])
+            compare(Store.saveCompetitionDate(id, "14.03.2031", 0, "Pokal neu", "", "2031-03-07", ""), "")
+            compare(findChild(page, "dateField").text, "14.03.2031")
+            compare(findChild(page, "competitionName").text, "Pokal neu")
+
+            // With edits of its own, and while another page is shown
+            findChild(page, "competitionName").text = "Pokal Ost"
+            page.dirty = true
+            page.visible = false
+            compare(Store.saveCompetitionDate(id, "21.03.2031", 0, "Pokal neu", "", "2031-03-14", ""), "")
+            page.visible = true
+            verify(page.dirty)
+            page.save()
+            compare(page.error, "")
+            compare(Store.competitions(id).map(c => c.date + c.name), ["2031-03-21Pokal Ost"])
+
+            // Removed there: nothing of it is left to save
+            Store.removeCompetition(id, "2031-03-21", "")
+            compare(page.current, null)
+            compare(findChild(page, "competitionName").text, "")
+            Store.removeAthlete(id)
+        }
+
         // The norm to draw: KET 2026 NK1 or PK, or the old program's table
         function test_normChoice() {
             const year = new Date().getFullYear()
