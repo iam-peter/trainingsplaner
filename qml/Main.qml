@@ -444,7 +444,7 @@ ApplicationWindow {
         // Out of the user's hands: the program must still be able to end
         const failed = form => form !== null && form.error.startsWith("Speichern fehlgeschlagen")
         if (!close.accepted && (weekPage.saveFailed || failed(athletesPage) || failed(competitionsPage)
-                                || failed(planningPage ? planningPage.mazPane : null)))
+                                || (planningPage !== null && planningPage.saveFailed())))
             discardConfirm.open()
     }
     property bool discardUnsaved: false

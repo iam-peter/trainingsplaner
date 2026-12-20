@@ -137,6 +137,38 @@ Item {
             compare(Store.athletes.find(a => a.id === athlete).phone, "0123")
         }
 
+        // Laststufen still being typed: kept, and the program can still
+        // end. A text that cannot be read is the coach's to put right
+        function test_steps() {
+            const w = createTemporaryObject(mainComponent, null)
+            w.athlete = athlete
+            const tabs = findChild(w, "mainTabs"), ask = findChild(w, "discardConfirm")
+            tabs.currentIndex = w.planningTab
+            const page = w.planningPage
+            page.showTab("laststufen")
+            page.chooseMaz("")
+            const list = findChild(page, "stepsList")
+            const field = () => findChild(list, "steps0")
+            tryVerify(() => list.itemAtIndex(0) !== null) // laid out
+            field().text = "80/x"
+            w.close()
+            verify(w.visible)
+            verify(!ask.visible)
+            field().text = "80/3/2"
+            testDatabase.setReadOnly(true)
+            tabs.currentIndex = w.weekTab
+            w.close()
+            tryCompare(ask, "opened", true)
+            compare(tabs.currentIndex, w.planningTab)
+            compare(field().text, "80/3/2")
+            ask.reject()
+            tryCompare(ask, "visible", false)
+            testDatabase.setReadOnly(false)
+            verify(page.leave())
+            verify(!page.saveFailed())
+            compare(Plan.plannedSteps(athlete, page.stepsOf, page.ownFrom, 1)[0].text, "80/3/2")
+        }
+
         // As do the forms for MAZ and competitions
         function test_otherForms() {
             const w = createTemporaryObject(mainComponent, null)

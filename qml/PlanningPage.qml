@@ -442,6 +442,7 @@ Page {
                                 const problem = typed === stepRow.stored ? ""
                                                 : Plan.setPlannedSteps(page.owner, page.stepsOf, stepRow.monday, typed)
                                 stepModel.setProperty(stepRow.index, "draft", problem !== "" ? typed : "")
+                                stepModel.setProperty(stepRow.index, "refused", problem.startsWith("Speichern fehlgeschlagen"))
                                 if (problem === "")
                                     text = Qt.binding(() => stepRow.draft !== "" ? stepRow.draft : stepRow.stored)
                                 stepsError.text = problem !== "" ? stepRow.label + ": " + problem
@@ -493,7 +494,7 @@ Page {
             if (i < stepModel.count)
                 stepModel.set(i, row)
             else
-                stepModel.append(Object.assign({ draft: "" }, row))
+                stepModel.append(Object.assign({ draft: "", refused: false }, row))
         })
     }
     // The first row whose text could not be stored, -1 without one
@@ -502,6 +503,13 @@ Page {
             if (stepModel.get(i).draft !== "")
                 return i
         return -1
+    }
+    // Something could not be stored, for a reason outside of the fields
+    function saveFailed() {
+        for (let i = 0; i < stepModel.count; ++i)
+            if (stepModel.get(i).refused)
+                return true
+        return mazPane.error.startsWith("Speichern fehlgeschlagen")
     }
     onOwnerChanged: reloadSteps()
     onFromMondayChanged: reloadSteps()
