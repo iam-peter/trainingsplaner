@@ -16,7 +16,8 @@ Page {
 
     signal openWeekPlan(string athleteId)
 
-    function select(id) {
+    // Without the focus when the page follows a change from elsewhere
+    function select(id, focus = true) {
         selectedId = id
         nameMissing = false
         const a = Store.athletes.find(x => x.id === id)
@@ -38,7 +39,8 @@ Page {
         ageLabel.text = a && a.age >= 0 ? a.age + " Jahre" + (a.etappe ? " · Etappe " + a.etappe : "") : ""
         ageLabel.etappeText = a ? a.etappeText : ""
         dirty = false
-        lastNameField.forceActiveFocus()
+        if (focus)
+            lastNameField.forceActiveFocus()
     }
 
     function save() {
@@ -404,6 +406,18 @@ Page {
             Store.removeAthlete(deleteConfirm.athleteId)
             if (wasSelected)
                 page.select("")
+        }
+    }
+
+    // Another project or an import: the form shows what is stored there
+    // now. Left as it was, the next save would write the other project's
+    // athlete into this one, or the values from before over the import.
+    Connections {
+        target: Store
+        function onDataReplaced() {
+            const list = Store.athletes
+            page.select(list.some(a => a.id === page.selectedId) ? page.selectedId
+                        : list.length > 0 ? list[0].id : "", false)
         }
     }
 

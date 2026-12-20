@@ -535,8 +535,13 @@ ApplicationWindow {
             }
         }
         onAccepted: {
-            importResult.text = Store.importBak(importDialog.selectedFile, ignoreTimestamps.checked)
+            const overwrite = ignoreTimestamps.checked
             ignoreTimestamps.checked = false
+            // What the forms hold is saved first; they show the stored
+            // data again afterwards
+            if (!window.saveAll())
+                return
+            importResult.text = Store.importBak(importDialog.selectedFile, overwrite)
             importResult.open()
             window.chooseDefaultAthlete()
         }
@@ -597,7 +602,7 @@ ApplicationWindow {
         title: "Beispieldaten entfernen?"
         standardButtons: Dialog.Yes | Dialog.No
         Label { text: "Die erfundenen Beispiel-Sportler werden mit allen ihren Daten gelöscht." }
-        onAccepted: Store.removeDemoData()
+        onAccepted: if (window.saveAll()) Store.removeDemoData()
     }
 
     Component.onCompleted: {

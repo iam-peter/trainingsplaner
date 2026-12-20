@@ -470,5 +470,15 @@ RowLayout {
         onAccepted: pane.error = Plan.exportMaz(selectedFile, pane.mazId).split("\n")[0]
     }
 
+    // Another project or an import: what is stored there now, so the old
+    // MAZ is not saved into it
+    Connections {
+        target: Store
+        function onDataReplaced() {
+            const list = Plan.mazList
+            pane.select(list.some(m => m.id === pane.mazId) ? pane.mazId : list.length > 0 ? list[0].id : "")
+        }
+    }
+
     Component.onCompleted: select(Plan.mazList.length > 0 ? Plan.mazList[0].id : "")
 }

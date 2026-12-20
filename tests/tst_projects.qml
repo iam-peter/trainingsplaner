@@ -108,5 +108,50 @@ Item {
             error.close()
             compare(Store.databasePath, original)
         }
+
+        // The forms show the other project's data, also for an athlete and
+        // a competition both have: the next save must not bring the old
+        // project's over
+        function test_formsFollow() {
+            const w = createTemporaryObject(mainComponent, null)
+            const id = Store.saveAthlete({ lastName: "Beide", firstName: "Bea", sex: 1, phone: "alt" })
+            const day = { athleteId: id, date: "2031-03-07", name: "Pokal alt", type: 0 }
+            compare(Store.saveCompetition(day, "", ""), "")
+            const maz = Plan.saveMaz({ name: "Altes MAZ", shortName: "AM", sex: 1, from: "10/2031", to: "20/2031" }).id
+            w.athlete = id
+            const tabs = findChild(w, "mainTabs")
+            for (const tab of [w.competitionsTab, w.planningTab, w.athletesTab])
+                tabs.currentIndex = tab
+            const athletes = w.athletesPage, competitions = w.competitionsPage
+            const mazPane = findChild(w.planningPage, "mazPane")
+            athletes.select(id)
+            mazPane.select(maz)
+            competitions.edit(competitions.list[0])
+
+            // A copy with other values under the same keys
+            verify(w.switchProject(() => Store.saveProjectAs(folder + "/formen")))
+            Store.saveAthlete({ id: id, lastName: "Beide", firstName: "Bea", sex: 1, phone: "neu" })
+            Store.saveCompetition(Object.assign({}, day, { name: "Pokal neu" }), "2031-03-07", "")
+            Plan.saveMaz({ id: maz, name: "Neues MAZ", shortName: "NM", sex: 1, from: "10/2031", to: "20/2031" })
+            verify(w.switchProject(() => Store.openProject(original)))
+            compare(findChild(athletes, "phoneField").text, "alt")
+            verify(w.switchProject(() => Store.openProject(folder + "/formen.trainingsplaner")))
+            compare(findChild(athletes, "phoneField").text, "neu")
+            compare(competitions.current.name, "Pokal neu")
+            compare(findChild(mazPane, "mazName").text, "Neues MAZ")
+
+            // One without them: nothing of the old project is left to save
+            verify(w.switchProject(() => Store.newProject(folder + "/formenleer")))
+            compare(athletes.selectedId, "")
+            compare(competitions.current, null)
+            compare(mazPane.mazId, "")
+            verify(w.saveAll())
+            compare(Store.athletes.length, 0)
+            compare(Plan.mazList.length, 0)
+
+            verify(w.switchProject(() => Store.openProject(original)))
+            Plan.removeMaz(maz)
+            Store.removeAthlete(id)
+        }
     }
 }

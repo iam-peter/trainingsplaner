@@ -149,6 +149,13 @@ Page {
     Connections {
         target: Store
         function onAthletesChanged() { page.selectDefaultAthlete() }
+        // Another project or an import: the form shows what is stored
+        // there now, also for an athlete both projects have
+        function onDataReplaced() {
+            const shown = page.current
+            page.reload()
+            page.edit(shown ? page.list.find(c => c.date === shown.date && c.time === shown.time) || null : null)
+        }
         // Competitions entered elsewhere (the month view): the list and the
         // chart follow; the form keeps what is being edited
         // (while another page is shown, once it shows again)
