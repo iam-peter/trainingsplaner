@@ -69,6 +69,7 @@ private slots:
     void printWithAllOptions();
     void exportRoundTrip();
     void printLongSteps();
+    void printSummaryFits();
     void importLargeFile();
     void infoDecimals();
     void exportRestored();
@@ -1549,6 +1550,42 @@ void TestCore::printLongSteps()
         QCOMPARE(found.size(), 14);
         QVERIFY(lines.size() >= 2);
         QVERIFY(after > lowest); // the next line starts below them
+    }
+}
+
+// The figures of K1 to K7 stay inside their columns, also with halves and
+// the larger fonts
+void TestCore::printSummaryFits()
+{
+    Week w;
+    w.monday = QDate(2026, 11, 9);
+    Session s;
+    s.day = 1;
+    s.number = 1;
+    Entry e;
+    e.exercise = 14;
+    e.steps = {{102.5, 10, 8, 0}, {112.5, 10, 10, 0}};
+    s.entries = {e};
+    w.sessions = {s};
+    for (const double size : {8.0, 9.0, 12.0}) {
+        WeekReport::Options o;
+        o.figures = true;
+        o.fontSmall = size;
+        QBuffer buffer;
+        TextPage page(&buffer);
+        WeekReport::render(&page, w, {}, o);
+        const double column = page.width() / 7.0;
+        bool found = false;
+        const QList<DrawnText> &texts = page.engine.texts;
+        for (qsizetype i = 0; i < texts.size(); ++i) {
+            if (!texts[i].text.contains(QLatin1String("10/10")))
+                continue;
+            found = true;
+            QVERIFY2(texts[i].rect.width() <= column, qPrintable(texts[i].text));
+            const int at = int(texts[i].rect.center().x() / column);
+            QVERIFY(texts[i].rect.left() >= at * column && texts[i].rect.right() <= (at + 1) * column);
+        }
+        QVERIFY(found);
     }
 }
 

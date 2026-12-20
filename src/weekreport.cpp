@@ -289,6 +289,17 @@ void drawSession(Page &pg, const Options &o, const Session &s)
     pg.y += pg.mm(4);
 }
 
+// f, smaller when the widest of the texts needs it to fit the width
+QFont fitted(QFont f, const QStringList &texts, double width, QPaintDevice *device)
+{
+    double widest = 0;
+    for (const QString &t : texts)
+        widest = qMax(widest, QFontMetricsF(f, device).horizontalAdvance(t));
+    if (widest > width)
+        f.setPointSizeF(f.pointSizeF() * width / widest * 0.99);
+    return f;
+}
+
 void drawSummary(Page &pg, const Options &o, const Week &week)
 {
     const WeekSummary sum = week.summary();
@@ -298,9 +309,42 @@ void drawSummary(Page &pg, const Options &o, const Week &week)
     const double W = pg.width();
     const double scale = o.fontNormal / 10.0;
     const double lineH = pg.mm(4.5 * scale);
+    // An exercise's figures; where they would need a font too small to
+    // read, its BW goes on a second line
+    const double colW = W / Catalog::summaryGroups;
+    const double textW = colW - pg.mm(1);
+    const QFont body = font(o.fontSmall - 0.5);
+    const auto figures = [&sum](bool twoLines) {
+        QList<QStringList> columns;
+        for (const GroupSummary &g : sum.groups) {
+            QStringList lines;
+            for (const ExerciseSummary &ex : g.exercises) {
+                const QString first = QStringLiteral("%1  %2  %3").arg(ex.exercise).arg(ex.stats.wh).arg(ex.stats.mhg);
+                const QString bw = QStringLiteral("%1  %2").arg(Steps::kgText(ex.stats.bw), ex.stats.bwRepsSets());
+                if (twoLines)
+                    lines << first << bw;
+                else
+                    lines << first + QStringLiteral("  ") + bw;
+            }
+            columns.append(lines);
+        }
+        return columns;
+    };
+    const auto all = [](const QList<QStringList> &columns) {
+        QStringList texts;
+        for (const QStringList &c : columns)
+            texts += c;
+        return texts;
+    };
+    QList<QStringList> columns = figures(false);
+    QFont small = fitted(body, all(columns), textW, p->device());
+    if (small.pointSizeF() < body.pointSizeF() * 0.8) {
+        columns = figures(true);
+        small = fitted(body, all(columns), textW, p->device());
+    }
     int maxLines = 0;
-    for (const GroupSummary &g : sum.groups)
-        maxLines = qMax(maxLines, int(g.exercises.size()));
+    for (const QStringList &c : std::as_const(columns))
+        maxLines = qMax(maxLines, int(c.size()));
     const double topH = pg.mm(6.5 * scale);
     const double headH = pg.mm(5.5 * scale);
     const double bodyH = qMax(1, maxLines) * lineH + pg.mm(1.5);
@@ -317,7 +361,7 @@ void drawSummary(Page &pg, const Options &o, const Week &week)
         cells.append(QStringLiteral("AMKT: %1Wh").arg(amkt));
     const double cellW = W / cells.size();
     p->drawRect(QRectF(0, top, W, topH));
-    p->setFont(font(o.fontNormal, true));
+    p->setFont(fitted(font(o.fontNormal, true), cells, cellW - pg.mm(4), p->device()));
     for (int i = 0; i < cells.size(); ++i) {
         if (i > 0)
             p->drawLine(QPointF(cellW * i, top), QPointF(cellW * i, top + topH));
@@ -326,7 +370,6 @@ void drawSummary(Page &pg, const Options &o, const Week &week)
     }
     top += topH;
 
-    const double colW = W / Catalog::summaryGroups;
     p->drawRect(QRectF(0, top, W, headH));
     p->drawRect(QRectF(0, top + headH, W, bodyH));
     for (int i = 1; i < Catalog::summaryGroups; ++i)
@@ -339,15 +382,9 @@ void drawSummary(Page &pg, const Options &o, const Week &week)
         if (g.stats.wh > 0)
             title += QStringLiteral(" %1").arg(g.stats.wh);
         p->drawText(head, Qt::AlignCenter, title);
-        p->setFont(font(o.fontSmall - 0.5));
+        p->setFont(small);
         double y = top + headH + pg.mm(0.8);
-        for (const ExerciseSummary &ex : g.exercises) {
-            const QString line = QStringLiteral("%1  %2  %3  %4  %5")
-                                     .arg(ex.exercise)
-                                     .arg(ex.stats.wh)
-                                     .arg(ex.stats.mhg)
-                                     .arg(Steps::kgText(ex.stats.bw))
-                                     .arg(ex.stats.bwRepsSets());
+        for (const QString &line : std::as_const(columns[i])) {
             p->drawText(QRectF(colW * i, y, colW, lineH), Qt::AlignCenter, line);
             y += lineH;
         }
