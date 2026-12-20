@@ -366,7 +366,9 @@ ApplicationWindow {
     onClosing: (close) => {
         close.accepted = discardUnsaved || saveAll()
         // Out of the user's hands: the program must still be able to end
-        if (!close.accepted && weekPage.saveFailed)
+        const failed = form => form !== null && form.error.startsWith("Speichern fehlgeschlagen")
+        if (!close.accepted && (weekPage.saveFailed || failed(athletesPage) || failed(competitionsPage)
+                                || failed(planningPage ? planningPage.mazPane : null)))
             discardConfirm.open()
     }
     property bool discardUnsaved: false
@@ -378,7 +380,7 @@ ApplicationWindow {
         Label {
             width: 420
             wrapMode: Text.Wrap
-            text: "Die Änderungen im Wochenplan lassen sich nicht speichern. Beim Beenden gehen sie verloren."
+            text: "Die letzten Änderungen lassen sich nicht speichern. Beim Beenden gehen sie verloren."
         }
         onAccepted: {
             window.discardUnsaved = true

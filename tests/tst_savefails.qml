@@ -111,5 +111,60 @@ Item {
             ask.accept()
             tryCompare(w, "visible", false)
         }
+
+        // The athlete's form says why and stays; a new athlete is added
+        // once, and the program can still end
+        function test_athlete() {
+            const w = createTemporaryObject(mainComponent, null)
+            findChild(w, "mainTabs").currentIndex = w.athletesTab
+            const page = w.athletesPage
+            page.select(athlete)
+            const phone = findChild(page, "phoneField")
+            phone.text = "0123"
+            page.dirty = true
+            testDatabase.setReadOnly(true)
+            verify(!page.leave())
+            verify(findChild(page, "saveError").visible)
+            compare(phone.text, "0123")
+            w.close()
+            const ask = findChild(w, "discardConfirm")
+            tryCompare(ask, "opened", true)
+            ask.reject()
+            tryCompare(ask, "visible", false)
+            testDatabase.setReadOnly(false)
+            verify(page.leave())
+            compare(page.error, "")
+            compare(Store.athletes.find(a => a.id === athlete).phone, "0123")
+        }
+
+        // As do the forms for MAZ and competitions
+        function test_otherForms() {
+            const w = createTemporaryObject(mainComponent, null)
+            w.athlete = athlete
+            const tabs = findChild(w, "mainTabs"), ask = findChild(w, "discardConfirm")
+            tabs.currentIndex = w.planningTab
+            const maz = w.planningPage.mazPane
+            maz.select("")
+            for (const [name, text] of [["mazName", "Sperre"], ["mazFrom", "10/2031"], ["mazTo", "20/2031"]])
+                findChild(maz, name).text = text
+            maz.dirty = true
+            testDatabase.setReadOnly(true)
+            w.close()
+            tryCompare(ask, "opened", true)
+            compare(tabs.currentIndex, w.planningTab)
+            ask.reject()
+            tryCompare(ask, "visible", false)
+            maz.select("")
+
+            tabs.currentIndex = w.competitionsTab
+            w.competitionsPage.edit(null)
+            w.competitionsPage.dirty = true
+            w.close()
+            tryCompare(ask, "opened", true)
+            compare(tabs.currentIndex, w.competitionsTab)
+            ask.reject()
+            tryCompare(ask, "visible", false)
+            w.competitionsPage.edit(null)
+        }
     }
 }

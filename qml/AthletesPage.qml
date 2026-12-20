@@ -11,6 +11,9 @@ Page {
     property bool dirty: false
     // Saving without a name: the field says so until one is typed
     property bool nameMissing: false
+    // Why the last save failed, "" when it did not; the edits stay
+    property string error
+    readonly property bool saveFailed: error !== ""
     // Shown first when the page is built, if there; else the first athlete
     property string startId
 
@@ -20,6 +23,7 @@ Page {
     function select(id, focus = true) {
         selectedId = id
         nameMissing = false
+        error = ""
         const a = Store.athletes.find(x => x.id === id)
         lastNameField.text = a ? a.lastName : ""
         firstNameField.text = a ? a.firstName : ""
@@ -75,15 +79,21 @@ Page {
             phone: phoneField.text,
             address: addressField.text
         })
-        if (id !== "") {
-            const values = {}
-            for (let i = 0; i < attributeRepeater.count; ++i) {
-                const item = attributeRepeater.itemAt(i)
-                values[item.art] = item.value
-            }
-            Store.setAthleteAttributes(id, values)
-            select(id)
+        if (id === "") {
+            error = Store.saveError()
+            return
         }
+        // Stored from here on: saving again must not add another one
+        selectedId = id
+        const values = {}
+        for (let i = 0; i < attributeRepeater.count; ++i) {
+            const item = attributeRepeater.itemAt(i)
+            values[item.art] = item.value
+        }
+        if (Store.setAthleteAttributes(id, values))
+            select(id)
+        else
+            error = Store.saveError()
     }
 
     // Before another athlete is shown: what was edited is saved, as the
@@ -359,6 +369,15 @@ Page {
                     color: Styles.TokenInterface.semantics.text_muted
                     text: "Geänderte Zugehörigkeiten gelten ab heute; der Verlauf bleibt erhalten."
                 }
+            }
+
+            Label {
+                objectName: "saveError"
+                Layout.fillWidth: true
+                visible: page.error !== ""
+                wrapMode: Text.Wrap
+                text: page.error
+                color: Styles.TokenInterface.semantics.danger_default
             }
 
             buttons: [

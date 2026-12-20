@@ -9,6 +9,8 @@ import Trainingsplaner
 Page {
     id: page
 
+    readonly property alias mazPane: mazPane
+
     // The framework plan (Rahmenorientierung) of a MAZ is shown, opened
     // from the MAZ as in WinWoTA; otherwise the tabs are the athlete's
     property bool roMode: false
