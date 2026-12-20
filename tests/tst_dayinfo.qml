@@ -125,5 +125,24 @@ Item {
             dialog.close()
             tryCompare(dialog, "visible", false)
         }
+
+        // A time typed digit by digit, saved with the focus still in it
+        function test_timeTyped() {
+            dialog.edit(athlete, monday)
+            tryCompare(dialog, "opened", true)
+            tryVerify(() => rowsOf(dialog.contentItem, []).length === 1)
+            waitForRendering(dialog.contentItem)
+            const row = rowsOf(dialog.contentItem, [])[0]
+            setText(findChild(row, "valueField"), "75")
+            const time = findChild(row, "timeField")
+            mouseClick(time)
+            for (const ch of "1530")
+                keyClick(ch)
+            compare(time.text, "1530")
+            dialog.save()
+            compare(dialog.error, "")
+            tryCompare(dialog, "visible", false)
+            compare(Store.dayInfo(athlete, monday).map(e => e.time), ["15:30"])
+        }
     }
 }

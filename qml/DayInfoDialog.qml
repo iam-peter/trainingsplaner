@@ -137,8 +137,11 @@ EditorDialog {
                 TimeField {
                     objectName: "timeField"
                     Layout.preferredWidth: dialog.wTime
-                    text: row.time
-                    onTextEdited: { rows.setProperty(row.index, "time", time); dialog.dirty = true }
+                    // Once, not bound: the row holds the time read so far
+                    // ("1" is 01:00), which would replace what is typed
+                    Component.onCompleted: text = row.time
+                    // (not the property "time": it still holds the key before)
+                    onTextEdited: { rows.setProperty(row.index, "time", normalized(text) || text.trim()); dialog.dirty = true }
                 }
                 ComboBox {
                     objectName: "categoryBox"
