@@ -195,5 +195,46 @@ Item {
             keyClick(Qt.Key_Return)
             compare(e.value().map(s => [s.kg, s.reps, s.sets]), [[70, 3, 2], [80, 2, 4]])
         }
+
+        // Half a step or a line without its exercise is not left out in
+        // silence: the panel stays and says what is missing
+        function test_unfinishedLines() {
+            const monday = "2031-05-19"
+            const stored = () => Store.session("test_tina", monday, "P", 1, 1).entries
+            const e = createTemporaryObject(sessionComponent, window)
+            verify(e.edit("test_tina", monday, "P", 1, 1))
+            e.addEntry({ kind: 0, steps: [] }, false)
+            waitForRendering(window)
+            mouseClick(findChild(e, "kg0"))
+            type("80")
+            verify(!e.save())
+            verify(e.error.indexOf("80 kg fehlen die Wiederholungen") >= 0, e.error)
+            waitForRendering(window) // the message moves the lines
+            mouseClick(findChild(e, "reps0"))
+            type("3")
+            verify(!e.save())
+            verify(e.error.indexOf("Nummer der Übung") > 0, e.error)
+            waitForRendering(window)
+            mouseClick(findChild(e, "exerciseField"))
+            type("1")
+            // The proposed next weight is no step and needs nothing
+            verify(e.save(), e.error)
+            compare(stored().length, 1)
+            compare(stored()[0].steps.map(s => [s.kg, s.reps, s.sets]), [[80, 3, 1]])
+            e.close()
+            Store.removeSession("test_tina", monday, "P", 1, 1)
+
+            // A step whose weight was cleared keeps its reps and gets no
+            // proposal, which would not count
+            const line = createTemporaryObject(stepsComponent, window, {
+                initialSteps: [{ kg: 70, reps: 3, sets: 2 }, { kg: 80, reps: 2, sets: 4 }] })
+            waitForRendering(window)
+            const second = findChild(line, "kg1")
+            mouseClick(second); second.selectAll(); keyClick(Qt.Key_Delete)
+            const first = findChild(line, "kg0")
+            mouseClick(first); first.selectAll(); type("75")
+            compare(second.text, "")
+            compare(line.problem(), "Bei einer Laststufe fehlt das Gewicht.")
+        }
     }
 }

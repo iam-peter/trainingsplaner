@@ -118,8 +118,8 @@ RowLayout {
     function propose(index) {
         const next = index + 1
         const isProposed = proposed.indexOf(next) >= 0
-        // A weight typed there stays
-        if (steps[next] && steps[next].kg > 0 && !isProposed)
+        // A weight typed there stays; a step with reps waits for its own
+        if (steps[next] && ((steps[next].kg > 0 && !isProposed) || steps[next].reps > 0 || steps[next].sets > 0))
             return
         const kg = steps[index] && steps[index].kg > 0 ? Store.proposedWeight(steps[index].kg, jump) : 0
         // Nothing to propose, and nothing proposed to take back
@@ -146,6 +146,17 @@ RowLayout {
     function typed(index) {
         if (proposed.indexOf(index) >= 0)
             proposed = proposed.filter(i => i !== index)
+    }
+
+    // What a step still lacks, "" when none does: it could not be stored
+    function problem() {
+        for (const s of value()) {
+            if (!(s.kg > 0))
+                return "Bei einer Laststufe fehlt das Gewicht."
+            if (!(s.reps > 0))
+                return "Bei " + Store.kgText(s.kg) + " kg fehlen die Wiederholungen (SG)."
+        }
+        return ""
     }
 
     function value() {

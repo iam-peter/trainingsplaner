@@ -62,6 +62,16 @@ Frame {
     function finish() { return kind !== 0 || stepsEditor.finish() }
     readonly property string typedNotation: stepsEditor.typedNotation
 
+    // What the line still lacks to be stored, "" when nothing
+    function problem() {
+        if (kind !== 0)
+            return ""
+        const missing = stepsEditor.problem()
+        if (missing !== "")
+            return (exercise > 0 ? "TÜ " + exercise + ": " : "") + missing
+        return exercise <= 0 && stepsEditor.value().length > 0 ? "Bei einer Zeile mit Laststufen fehlt die Nummer der Übung." : ""
+    }
+
     function value() {
         return {
             kind: kind,

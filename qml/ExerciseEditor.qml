@@ -198,6 +198,15 @@ FocusScope {
                 return false
             }
         }
+        // Half a line would be left out of what is stored, without a word
+        for (let i = 0; dirty && i < rowRepeater.count; ++i) {
+            const item = rowRepeater.itemAt(i)
+            const missing = item ? item.problem() : ""
+            if (missing !== "") {
+                error = missing
+                return false
+            }
+        }
         if (dirty && valid) {
             saving = true
             const saved = Store.saveExerciseWeek(athleteId, monday, variant, exercise, collect())

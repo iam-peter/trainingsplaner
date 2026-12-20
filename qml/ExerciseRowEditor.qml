@@ -34,6 +34,11 @@ Frame {
     function finish() { return stepsEditor.finish() }
     readonly property string typedNotation: stepsEditor.typedNotation
 
+    function problem() {
+        const missing = stepsEditor.problem()
+        return missing !== "" ? Store.dayName(day) + " " + number + ". TE: " + missing : ""
+    }
+
     function value() {
         return {
             origDay: source.origDay || 0,

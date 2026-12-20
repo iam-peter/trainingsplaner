@@ -156,6 +156,15 @@ FocusScope {
                 return false
             }
         }
+        // Half a line would be left out of what is stored, without a word
+        for (let i = 0; dirty && i < entryRepeater.count; ++i) {
+            const item = entryRepeater.itemAt(i)
+            const missing = item ? item.problem() : ""
+            if (missing !== "") {
+                error = missing
+                return false
+            }
+        }
         error = ""
         if (dirty) {
             saving = true
