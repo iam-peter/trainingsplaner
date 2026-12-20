@@ -105,6 +105,22 @@ TestCase {
         compare(tables({ mode: 1, complex: 15 })[0][3].slice(2, 5), ["20", "10", "30"])
     }
 
+    // Bea trained but did no squats: 0 in the mean, as in the overview
+    function test_weeklyVolumeCountsNothing() {
+        const t = tables({ mode: 1, exercise: 19 })[0]
+        compare(t.slice(1), [["Gruppe, Bea", "Wh", "", "", "0", "0,0", ""],
+                             ["Gruppe, Anna", "Wh", "10", "", "10", "5,0", ""],
+                             ["Ø", "Wh", "10", "", "5", "2,5", ""]])
+        // Who has no data at all is not in it
+        const cleo = Store.saveAthlete({ lastName: "Gruppe", firstName: "Cleo", sex: 2 })
+        Plan.saveMazAthlete({ mazId: mazId, athleteId: cleo, weightClass: 81 })
+        const c = tables({ mode: 1, exercise: 19 })[0]
+        compare(c[3], ["Gruppe, Cleo", "Wh", "", "", "", "", ""])
+        compare(c[4], ["Ø", "Wh", "10", "", "5", "2,5", ""])
+        Plan.removeMazAthlete(mazId, cleo)
+        Store.removeAthlete(cleo)
+    }
+
     function test_weeklyIntensity() {
         const t = tables({ mode: 2, reference: "ziel" })[0]
         compare(t[1].slice(0, 3), ["RO (%)", "Mhg", "70,0"])

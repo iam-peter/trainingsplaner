@@ -728,7 +728,8 @@ direkt mit ihr vergleichbar. **Bezug** wechselt vom Ist auf das ITP.
 
 Wer trainiert hat, aber nicht in einer Übung, zählt im Durchschnitt des
 Umfangs mit 0; wer gar keine Daten hat, zählt nicht. Bei den Gewichten
-mitteln nur die, die eines haben.
+mitteln nur die, die eines haben, ebenso in den Spalten der einzelnen
+Wochen.
 
 > **Beispiel:** Mira, Beispiel-MAZ Frauen: 55 WH je Woche in K1-7, davon
 > K1 19 (34 %) und K5 18 (32 %); Reißübungen 19 (35 %), Stoßübungen 36

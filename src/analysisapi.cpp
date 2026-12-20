@@ -869,6 +869,14 @@ void addGroupWeeks(Report::Document &doc, const QList<Member> &members, const Ma
         r = rowOf(complex ? m.complexes : m.exercises, key);
         if (r && !volume && ref != Reference::Absolute && !r->percent)
             r = nullptr; // no target: kg among percents
+        // Who trained, but not this, did none of it: 0 in the means of the
+        // volume, as in the overview
+        Row nothing;
+        if (!r && volume && m.trained()) {
+            nothing.wh = nothing.mhg = nothing.bw = QList<double>(weeks.size(), none);
+            nothing.whTotal = nothing.whPerWeek = 0;
+            r = &nothing;
+        }
         add(m.name, r ? *r : Row(), false);
         if (r)
             found.append(*r);
