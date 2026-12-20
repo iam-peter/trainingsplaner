@@ -922,6 +922,18 @@ bool sameFile(const QString &a, const QString &b)
            && !QFileInfo(a).canonicalFilePath().isEmpty();
 }
 
+// The same file, or the same place where no file is (yet)
+bool samePlace(const QString &a, const QString &b)
+{
+#ifdef Q_OS_WIN
+    const Qt::CaseSensitivity cs = Qt::CaseInsensitive;
+#else
+    const Qt::CaseSensitivity cs = Qt::CaseSensitive;
+#endif
+    const auto place = [](const QString &p) { return QDir::cleanPath(QFileInfo(p).absoluteFilePath()); };
+    return sameFile(a, b) || place(a).compare(place(b), cs) == 0;
+}
+
 QString shownName(const QString &path)
 {
     return QFileInfo(path).completeBaseName();
@@ -978,7 +990,7 @@ Store::Start Store::openStartProject(const QString &usual)
 {
     Start s;
     const QString last = QSettings().value(QStringLiteral("project/last")).toString();
-    if (!last.isEmpty() && !sameFile(last, usual)) {
+    if (!last.isEmpty() && !samePlace(last, usual)) {
         s.path = last;
         // Only a file that exists: opening would create an empty one
         if (Database::open(last, &s.reason, true)) {

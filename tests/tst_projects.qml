@@ -123,6 +123,12 @@ Item {
             s = testDatabase.start("", usual)
             compare([s.ok, s.path, s.missing, s.last], [true, usual, "", usual])
 
+            // The usual one was the last and its file is gone: it is made
+            // anew, as at the first start, and nothing is missing
+            const fresh = folder + "/neu.sqlite"
+            s = testDatabase.start(fresh, fresh)
+            compare([s.ok, s.path, s.missing, s.last], [true, fresh, "", fresh])
+
             verify(testDatabase.rename(stick, away))
             s = testDatabase.start(stick, usual)
             compare([s.ok, s.path, s.missing, s.last], [true, usual, stick, stick])
