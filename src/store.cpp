@@ -1612,7 +1612,13 @@ QString Store::saveCompetition(const QVariantMap &m, const QString &oldDate, con
     c.type = qBound(0, m.value(QStringLiteral("type")).toInt(), int(Competitions::typeNames().size()) - 1);
     c.name = m.value(QStringLiteral("name")).toString().trimmed();
     c.place = m.value(QStringLiteral("place")).toString().trimmed();
-    c.bodyWeight = QLocale(QLocale::German).toDouble(m.value(QStringLiteral("bodyWeight")).toString());
+    // "63,4" or "63.4"
+    const QString weight = m.value(QStringLiteral("bodyWeight")).toString().trimmed();
+    bool readable = weight.isEmpty();
+    if (!readable)
+        c.bodyWeight = QString(weight).replace(QLatin1Char(','), QLatin1Char('.')).toDouble(&readable);
+    if (!readable || !(c.bodyWeight >= 0 && c.bodyWeight < 500))
+        return QStringLiteral("Körpergewicht ungültig: ") + weight;
     const QVariantList sn = m.value(QStringLiteral("snatch")).toList();
     const QVariantList cj = m.value(QStringLiteral("cleanJerk")).toList();
     for (int i = 0; i < 3; ++i) {

@@ -79,6 +79,22 @@ Item {
             Store.removeAthlete(b)
         }
 
+        // The body weight with a comma or a point; what is no weight is
+        // refused, not saved as none
+        function test_bodyWeight() {
+            const c = { athleteId: "test_tina", date: "2031-05-02", name: "Waage", type: 0 }
+            const stored = () => Store.competitions("test_tina").find(x => x.date === "2031-05-02").bodyWeight
+            for (const [text, kg] of [["63,4", 63.4], ["63.4", 63.4], ["63", 63], ["", 0]]) {
+                compare(Store.saveCompetition(Object.assign({ bodyWeight: text }, c), "2031-05-02", ""), "")
+                compare(stored(), kg)
+            }
+            Store.saveCompetition(Object.assign({ bodyWeight: "63,4" }, c), "2031-05-02", "")
+            for (const text of ["63,4 kg", "abc", "-5", "634000", "nan"])
+                verify(Store.saveCompetition(Object.assign({ bodyWeight: text }, c), "2031-05-02", "").indexOf("Körpergewicht") === 0, text)
+            compare(stored(), 63.4)
+            Store.removeCompetition("test_tina", "2031-05-02", "")
+        }
+
         // Moved or renamed in the month view while the form shows it:
         // saving changes that competition, not a copy on the old date
         function test_movedElsewhere() {
