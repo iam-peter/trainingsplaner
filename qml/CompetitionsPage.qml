@@ -141,8 +141,13 @@ Page {
         }, current ? current.date : "", current ? current.time : "")
         if (error === "") {
             dirty = false
-            if (owner !== athleteId)
+            if (owner !== athleteId) {
+                // Done with the other athlete's: kept, it would be entered
+                // once more with the next change
+                reload()
+                edit(null)
                 return
+            }
             // Read anew: a hidden page only marks its list as stale
             reload()
             // (the list leaves out midnight, which stands for no time)

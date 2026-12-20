@@ -57,7 +57,22 @@ Item {
             verify(page.dirty)
             verify(page.error.indexOf("Doppel, Dora") === 0, page.error)
             compare(Store.competitions(b).length, 0)
+            // Corrected, it is saved for that one, and the form is free
+            const time = findChild(page, "timeField")
+            time.text = "18:00"
+            page.save()
+            compare(page.error, "")
+            compare(Store.competitions(a).length, 2)
+            compare(page.formAthlete, b)
+            compare(findChild(page, "competitionName").text, "")
+            verify(page.leave())
+            Store.removeCompetition(a, "2031-03-07", "18:00")
+
             page.athleteId = a
+            page.edit(null)
+            findChild(page, "dateField").text = "07.03.2031"
+            findChild(page, "competitionName").text = "Pokal"
+            page.dirty = true
 
             // With a time it stands beside the other, and stays shown
             findChild(page, "timeField").text = "15:00"
