@@ -1021,13 +1021,14 @@ QVariantMap AnalysisApi::dataCheck(const QVariantMap &p) const
             // The training stage by the age class of each week: its
             // sessions a week, against the Ist, or the Plan without one
             const QDate born = Database::athlete(id).born;
-            const Tmk::Etappe first = Tmk::etappe(Youth::ageClass(born, from));
+            // (by the Thursday: the year a week belongs to)
+            const Tmk::Etappe first = Tmk::etappe(Youth::ageClass(born, from.addDays(3)));
             Cells r{Cell{a.value(QStringLiteral("displayName")).toString()},
                     Cell{first.code.isEmpty() ? QString()
                                               : QStringLiteral("%1 %2–%3").arg(first.code).arg(first.minSessions).arg(first.maxSessions)}};
             for (int i = 0; i < weeks; ++i) {
                 Cell c{plan[i] || actual[i] ? QStringLiteral("%1/%2").arg(plan[i]).arg(actual[i]) : QString()};
-                const Tmk::Etappe e = Tmk::etappe(Youth::ageClass(born, from.addDays(7 * i)));
+                const Tmk::Etappe e = Tmk::etappe(Youth::ageClass(born, from.addDays(7 * i + 3)));
                 const int n = actual[i] > 0 ? actual[i] : plan[i];
                 c.warn = n > 0 && !e.code.isEmpty() && (n < e.minSessions || n > e.maxSessions);
                 r.append(c);

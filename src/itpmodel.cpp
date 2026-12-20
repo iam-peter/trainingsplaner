@@ -195,7 +195,8 @@ QString ItpModel::warning(int row, int column) const
         || value(row, column) <= 0)
         return {};
     const QDate monday = m_from.addDays(7 * row);
-    const Tmk::Stage stage = Tmk::stage(Youth::ageClass(m_born, monday));
+    // By the Thursday: the year a week belongs to
+    const Tmk::Stage stage = Tmk::stage(Youth::ageClass(m_born, monday.addDays(3)));
     const QString who = percent() ? QStringLiteral(" Die Jüngsten der MAZ sind %1.").arg(Tmk::stageName(stage))
                                   : QString();
     const QString notForStage = Tmk::notForStage(e, stage);
@@ -234,7 +235,7 @@ QString ItpModel::normTip(int complex) const
 {
     if (!m_born.isValid() || !m_from.isValid())
         return {};
-    const Tmk::Stage stage = Tmk::stage(Youth::ageClass(m_born, m_from));
+    const Tmk::Stage stage = Tmk::stage(Youth::ageClass(m_born, m_from.addDays(3)));
     const int wh = Tmk::weeklyWh(complex, stage);
     if (wh <= 0)
         return {};

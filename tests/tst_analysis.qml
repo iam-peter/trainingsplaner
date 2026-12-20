@@ -85,4 +85,16 @@ TestCase {
         verify(cellTexts(Analysis.group({ mazId: r.id, mode: 2, exercise: 1, reference: "ziel" })).indexOf("93,8") >= 0) // 75 of 80
         Plan.removeMaz(r.id)
     }
+
+    // Week 1/2030 begins on 31.12.2029 and belongs to 2030, with the age
+    // class of that year
+    function test_ageClassInTheFirstWeek() {
+        const id = Store.saveAthlete({ lastName: "Wechsel", firstName: "Wim", sex: 0, born: "01.06.2016" })
+        compare(Store.mondayOf("2030-01-03"), "2029-12-31")
+        const etappe = from => tables(Analysis.dataCheck({ from: from, weeks: 1, mode: 0,
+                                                           athletes: [{ id: id, displayName: "W" }] }))[0].rows[1][1].t
+        compare(etappe("1/2030"), etappe("2/2030"))
+        verify(etappe("52/2029") !== etappe("1/2030"))
+        Store.removeAthlete(id)
+    }
 }

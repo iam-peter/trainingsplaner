@@ -512,7 +512,8 @@ QVariantMap Plan::loadCourse(const QString &athleteId, const QString &mazId, con
         const int countdown = Planning::trainingWeek(cycle, mainWeek, m);
         countdowns.append(countdown > 0 ? QVariant(countdown) : QVariant());
         if (born.isValid()) {
-            const Tmk::Stage stage = Tmk::stage(Youth::ageClass(born, m));
+            // By the Thursday: the year a week belongs to
+            const Tmk::Stage stage = Tmk::stage(Youth::ageClass(born, m.addDays(3)));
             norms.append(Tmk::weeklyWh(0, stage));
             const QString text = QStringLiteral("%1: %2 WH").arg(Tmk::stageName(stage)).arg(Tmk::weeklyWh(0, stage));
             if (!normTexts.contains(text))
