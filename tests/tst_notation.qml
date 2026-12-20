@@ -183,5 +183,17 @@ Item {
             for (const day of [1, 2])
                 Store.removeSession("test_tina", monday, "P", day, 1)
         }
+
+        // "/" in the last weight that has its reps and sets keeps them
+        function test_lastStepKeepsItsCounts() {
+            const e = createTemporaryObject(stepsComponent, window, {
+                initialSteps: [{ kg: 70, reps: 3, sets: 2 }, { kg: 80, reps: 2, sets: 4 }] })
+            waitForRendering(window)
+            mouseClick(findChild(e, "kg1"))
+            keyClick("/")
+            compare(findChild(e, "notationField").text, "70/3/2 80/2/4")
+            keyClick(Qt.Key_Return)
+            compare(e.value().map(s => [s.kg, s.reps, s.sets]), [[70, 3, 2], [80, 2, 4]])
+        }
     }
 }

@@ -87,8 +87,9 @@ RowLayout {
         const before = steps.filter((s, i) => i < index && isStep(s, i))
         let text = before.map(s => Store.kgText(s.kg) + "/" + Math.max(1, s.reps) + "/" + Math.max(1, s.sets)
                                    + (actual && s.failed > 0 ? "/" + s.failed : "")).join(" ")
-        if (steps.some((s, i) => i > index && isStep(s, i)))
-            text = notation()   // in the middle: the whole line
+        // In the middle, or in a step that has its reps: the whole line
+        if (steps.some((s, i) => isStep(s, i) && (i > index || (i === index && (s.reps > 0 || s.sets > 0)))))
+            text = notation()
         else if (kgText !== "")
             text += (text !== "" ? " " : "") + kgText + typedText
         notationField.text = text
