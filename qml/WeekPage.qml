@@ -504,10 +504,17 @@ Page {
         variant = change.variant
     }
 
+    // What the panel and the note hold belongs on the paper too. False when
+    // it cannot be saved: the panel says why, and nothing old is printed.
+    function saveForOutput() {
+        return saveNote() && savePanel()
+    }
+
     function printWeek() {
         if (!hasAthlete)
             return
-        saveNote()
+        if (!saveForOutput())
+            return
         Store.printWeek(athleteId, monday, variant)
     }
 
@@ -892,7 +899,8 @@ Page {
                 toolTip: "Wochenplan als PDF speichern"
                 enabled: page.hasAthlete
                 onClicked: {
-                    page.saveNote()
+                    if (!page.saveForOutput())
+                        return
                     pdfDialog.selectedFile = Store.suggestedPdfUrl(page.athleteId, page.monday)
                     pdfDialog.open()
                 }
@@ -1732,6 +1740,7 @@ Page {
 
     FileDialog {
         id: pdfDialog
+        objectName: "pdfDialog"
         title: "Wochenplan als PDF speichern"
         fileMode: FileDialog.SaveFile
         defaultSuffix: "pdf"

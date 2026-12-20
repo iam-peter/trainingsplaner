@@ -133,5 +133,27 @@ Item {
                 compare(Store.week(id, monday, "P").note, "")
             }
         }
+
+        // Printing and the PDF take what the panel holds; an impossible
+        // time stops them
+        function test_savedForOutput() {
+            page.openSession(1, 2)
+            editNote("gedruckt")
+            const pdf = findChild(page, "pdfDialog")
+            mouseClick(findChild(page, "pdfButton"))
+            compare(Store.session(athlete, monday, "P", 1, 2).note, "gedruckt")
+            tryCompare(pdf, "visible", true)
+            pdf.close()
+            tryCompare(pdf, "visible", false)
+
+            const editor = findChild(page, "sessionEditor")
+            findChild(editor, "fromBox").text = "25"
+            editor.markChanged()
+            verify(!page.saveForOutput())
+            verify(editor.error !== "")
+            mouseClick(findChild(page, "pdfButton"))
+            verify(!pdf.visible)
+            editor.reload()
+        }
     }
 }
