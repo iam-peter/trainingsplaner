@@ -273,7 +273,7 @@ inline QDate fromLabel(const QString &text)
 inline QString dayName(int day)
 {
     static const char *names[] = {"Montag", "Dienstag", "Mittwoch", "Donnerstag",
-                                  "Freitag", "Sonnabend", "Sonntag"};
+                                  "Freitag", "Samstag", "Sonntag"};
     if (day < 1 || day > 7)
         return QString();
     return QString::fromLatin1(names[day - 1]);

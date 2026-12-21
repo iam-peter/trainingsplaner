@@ -449,7 +449,7 @@ Page {
     property var dragFrom: null
     property var dropAt: null
     property point dragPoint
-    readonly property var dayNames: ["Montag", "Dienstag", "Mittwoch", "Donnerstag", "Freitag", "Sonnabend", "Sonntag"]
+    readonly property var dayNames: ["Montag", "Dienstag", "Mittwoch", "Donnerstag", "Freitag", "Samstag", "Sonntag"]
 
     function cellAt(source, x, y) {
         for (let i = 0; i < cells.count; ++i) {

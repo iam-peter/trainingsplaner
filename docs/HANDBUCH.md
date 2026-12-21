@@ -183,7 +183,7 @@ weiter im Rechtsklick-Menü und unten in der Trainingseinheit.
 In jeder Trainingseinheit (TE) steht je Übung eine Zeile:
 **Übung, WH, MHG, BW, Wdh/Sätze beim BW**.
 
-> **Beispiel:** Sonnabend, 1. TE: `1  7  54  58  1/3` heißt
+> **Beispiel:** Samstag, 1. TE: `1  7  54  58  1/3` heißt
 > Übung 1 (Reißen WKÜ), 7 Wiederholungen, mittleres Hantelgewicht 54 kg,
 > Bestwert 58 kg, beim Bestwert 1 Wiederholung in 3 Sätzen.
 
@@ -247,7 +247,7 @@ Fenster.
 Ein Klick auf eine Übungszeile öffnet **Erfassung TÜ**: diese eine Übung in
 allen Einheiten der Woche. In der Woche ist sie hervorgehoben.
 
-> **Beispiel:** Reißen WKÜ steht am Montag (2. TE) und am Sonnabend (1. TE).
+> **Beispiel:** Reißen WKÜ steht am Montag (2. TE) und am Samstag (1. TE).
 > Unten steht die Summe der Woche (WH 20 · MHG 52 · BW 58), daneben
 > Vorwoche und ITP zum Vergleich. *Einheit hinzufügen* plant die Übung an
 > einem weiteren Tag ein.
