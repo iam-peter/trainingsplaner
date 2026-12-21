@@ -42,8 +42,7 @@ EditorDialog {
     function addRow() {
         rows.append({ from: "", to: "", text: "" })
         dirty = true
-        // The new row into view, once the list has it
-        Qt.callLater(() => { rowList.forceLayout(); rowList.positionViewAtEnd() })
+        rowList.showNewest()
     }
 
     function save() {
@@ -85,22 +84,9 @@ EditorDialog {
             Label { text: dialog.art; Layout.fillWidth: true; font.bold: true }
         }
 
-        // As high as its rows, until the dialog reaches the window's height;
-        // then it scrolls
-        ListView {
+        EditorRows {
             id: rowList
             objectName: "rowList"
-            Layout.fillWidth: true
-            Layout.fillHeight: true
-            Layout.minimumHeight: Math.min(contentHeight, 80)
-            clip: true
-            // The fields' borders sit on the edge: without a pixel around,
-            // the clip cut the first row's top line
-            topMargin: 1
-            bottomMargin: 1
-            Layout.preferredHeight: contentHeight + topMargin + bottomMargin
-            boundsBehavior: Flickable.StopAtBounds
-            spacing: 8
             model: rows
             ScrollBar.vertical: AppScrollBar { id: rowBar }
             delegate: RowLayout {

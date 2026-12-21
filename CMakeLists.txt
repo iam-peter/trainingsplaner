@@ -112,6 +112,7 @@ qt_add_qml_module(tpqml
         qml/ExerciseRowEditor.qml
         qml/ExportDialog.qml
         qml/AttributeHistoryDialog.qml
+        qml/EditorRows.qml
         qml/DayInfoDialog.qml
         qml/TrendChart.qml
         qml/ExerciseHistoryDialog.qml

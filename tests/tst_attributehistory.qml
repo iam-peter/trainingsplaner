@@ -127,6 +127,26 @@ Item {
             tryCompare(dialog, "visible", false)
         }
 
+        // One row or several at a time: the newest is in view to its lower
+        // edge, however late the list gets its height
+        function test_newestInView() {
+            for (const atOnce of [1, 24]) {
+                dialog.edit("test_tina", "BSP")
+                tryCompare(dialog, "opened", true)
+                const list = findChild(dialog.contentItem, "rowList")
+                for (let i = 0; i < 24; ++i) {
+                    dialog.addRow()
+                    if ((i + 1) % atOnce === 0) {
+                        wait(20)
+                        tryVerify(() => list.atYEnd, 1000, atOnce + " at once, row " + i)
+                    }
+                }
+                dialog.dirty = false
+                dialog.close()
+                tryCompare(dialog, "visible", false)
+            }
+        }
+
         // Opened from the athlete's form: saving the history shows the new
         // value there and leaves what was typed in the other fields
         function test_formKeepsItsEdits() {
