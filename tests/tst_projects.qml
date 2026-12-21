@@ -108,7 +108,10 @@ Item {
         // The last project on a stick that is not plugged in: the usual one
         // opens, the window says so, and the last one is not forgotten
         function test_missingAtStart() {
-            const stick = folder + "/stick.trainingsplaner", away = folder + "/weg", usual = folder + "/ueblich.sqlite"
+            // With "/" on Windows too, as the settings keep the paths
+            const dir = folder.replace(/\\/g, "/")
+            const open = () => Store.databasePath.replace(/\\/g, "/")
+            const stick = dir + "/stick.trainingsplaner", away = dir + "/weg", usual = dir + "/ueblich.sqlite"
             compare(Store.newProject(stick), "")
             const id = Store.saveAthlete({ lastName: "Stick", firstName: "Stina", sex: 1 })
             compare(Store.openProject(original), "")
@@ -117,15 +120,15 @@ Item {
             verify(s.ok)
             compare([s.path, s.missing, s.last], [stick, "", stick])
             // Not a database: the same as missing
-            s = testDatabase.start(folder, usual)
-            compare([s.ok, s.path, s.missing, s.last], [true, usual, folder, folder])
+            s = testDatabase.start(dir, usual)
+            compare([s.ok, s.path, s.missing, s.last], [true, usual, dir, dir])
             // None yet: the usual one is the last from then on
             s = testDatabase.start("", usual)
             compare([s.ok, s.path, s.missing, s.last], [true, usual, "", usual])
 
             // The usual one was the last and its file is gone: it is made
             // anew, as at the first start, and nothing is missing
-            const fresh = folder + "/neu.sqlite"
+            const fresh = dir + "/neu.sqlite"
             s = testDatabase.start(fresh, fresh)
             compare([s.ok, s.path, s.missing, s.last], [true, fresh, "", fresh])
 
@@ -142,24 +145,24 @@ Item {
             dialog.accept()
             tryCompare(dialog, "visible", false)
             tryCompare(dialog, "opened", true)
-            compare(Store.databasePath, usual)
+            compare(open(), usual)
             // Plugged in
             verify(testDatabase.rename(away, stick))
             dialog.accept()
             tryCompare(dialog, "visible", false)
-            compare(Store.databasePath, stick)
+            compare(open(), stick)
             compare(w.athlete, id)
 
             // Or the user goes on in the usual one
-            testDatabase.start(folder + "/nie.trainingsplaner", usual)
-            compare(testDatabase.lastProject(), folder + "/nie.trainingsplaner")
+            testDatabase.start(dir + "/nie.trainingsplaner", usual)
+            compare(testDatabase.lastProject(), dir + "/nie.trainingsplaner")
             dialog.open()
             tryCompare(dialog, "opened", true)
             // Only by its button, not by Esc
             keyClick(Qt.Key_Escape)
             wait(50)
             verify(dialog.opened)
-            compare(testDatabase.lastProject(), folder + "/nie.trainingsplaner")
+            compare(testDatabase.lastProject(), dir + "/nie.trainingsplaner")
             dialog.reject()
             compare(testDatabase.lastProject(), usual)
         }
